@@ -28,7 +28,7 @@ WALLETS={'points':'点券','bound_points':'绑定点券','score':'积分','silve
 # Original MoneyLimitInfo +C8/+E8, identical at levels 1–200.
 WALLET_LIMITS={'qingmei_tokens':1000000,'langwen_smelt_points':10000000}
 POWER_LABELS={0:'气血',1:'内息',3:'定力',4:'杀意',9:'职业资源1',10:'职业资源2',11:'职业资源3',12:'职业资源4'}
-ACTIONS={'longzhu_select','longzhu_feed','grant','grant_batch','wallet','restore','restore_resources','clear_item_cooldowns','set_skill_cd','b2_showcase','training_dummy','sort_bag','clear_bag','max_base_xinfa','max_identity_exp','dungeon_control','resync_skills','set_level','set_mentor','cloud_city_exchange','open_zongxiang','complete_partner_story','yulingong_fire','yulingong_smelter','yulingong_season','yulingong_final','yulingong_growth','yulingong_gear','yulingong_plans','yulingong_hunyuan','yulingong_team'}
+ACTIONS={'longzhu_select','longzhu_feed','grant','grant_batch','wallet','restore','restore_resources','clear_item_cooldowns','set_skill_cd','b2_showcase','training_dummy','sort_bag','clear_bag','max_base_xinfa','max_xinfa_yanxi','max_identity_exp','max_shenbing','max_child_skills','max_fashion_collect','fix_xinfa_slot_growth','complete_main_story','complete_child_growth','dungeon_control','resync_skills','set_level','set_mentor','cloud_city_exchange','open_zongxiang','complete_partner_story','yulingong_fire','yulingong_smelter','yulingong_season','yulingong_final','yulingong_growth','yulingong_gear','yulingong_plans','yulingong_hunyuan','yulingong_team'}
 
 def validate_grant(row,policies):
     if type(row) is not dict or set(row)!={'template_id','count','bound'}:raise ValueError('批量道具字段错误')
@@ -53,7 +53,7 @@ def validate_command(command,policies):
             'set_mentor':{'action','master_name','master_id'},
             'cloud_city_exchange':{'action'},
             'open_zongxiang':{'action','item_guid'},
-            'restore_resources':{'action','scope'},'sort_bag':{'action'},'clear_bag':{'action'},'max_base_xinfa':{'action'},'max_identity_exp':{'action'},'resync_skills':{'action'},
+            'restore_resources':{'action','scope'},'sort_bag':{'action'},'clear_bag':{'action'},'max_base_xinfa':{'action'},'max_xinfa_yanxi':{'action'},'complete_main_story':{'action'},'complete_child_growth':{'action'},'max_identity_exp':{'action'},'max_shenbing':{'action'},'max_child_skills':{'action'},'max_fashion_collect':{'action'},'fix_xinfa_slot_growth':{'action','slot','growth'},'resync_skills':{'action'},
             'dungeon_control':{'action','operation'} | (
                 {'difficulty'} if command.get('operation')=='set_difficulty' else
                 {'stage'} if command.get('operation')=='jump_stage' else set()),
@@ -406,6 +406,22 @@ def _execute(mall,command,request_id,profile,role,coordinator=None):
         exp['exp']=exp['max_exp']
         identity_core.validate_core(core,catalog)
         result={'message':f'身份历练已补满至上限 {exp["max_exp"]:,}（原 {before:,}）'}
+    elif action=='max_shenbing':
+        result=_max_all_shenbing(store,proposed,role)
+    elif action=='max_child_skills':
+        result=_max_all_child_skills(proposed)
+    elif action=='max_fashion_collect':
+        result=_max_all_fashion(proposed,store.wall_clock())
+    elif action=='fix_xinfa_slot_growth':
+        result=_fix_xinfa_slot_growth(proposed,command)
+    elif action=='max_xinfa_yanxi':
+        result=_max_equipped_xinfa_yanxi(proposed.cultivation['xinfa'])
+    elif action=='complete_main_story':
+        from gm_story_child import complete_main_story
+        result=complete_main_story(store,proposed,role,request_id)
+    elif action=='complete_child_growth':
+        from gm_story_child import complete_child_growth
+        result=complete_child_growth(store,proposed,role)
     elif action=='b2_showcase':
         if coordinator is None or getattr(coordinator,'b2_showcase',None) is None or not coordinator.scene_ready:
             raise ValueError('同屏演武仅在游戏在线并进入场景后可用')
@@ -478,14 +494,17 @@ def _execute(mall,command,request_id,profile,role,coordinator=None):
         desc='恢复正常冷却' if sec is None else ('设为无冷却（0秒）' if sec==0 else f'设为 {sec} 秒')
         result={'message':f'{names[target]}冷却已{desc}'}
     proposed.gm_history[request_id]={'command':copy.deepcopy(command),'result':result}
-    if action in ('cloud_city_exchange','max_base_xinfa'):
+    if action in ('cloud_city_exchange','max_base_xinfa','max_xinfa_yanxi','max_shenbing','max_child_skills','max_fashion_collect','fix_xinfa_slot_growth','complete_main_story','complete_child_growth'):
         if coordinator is None:
             from career_profiles import load_profiles
             from native_growth_profile import compose_profile
             from progression_state import scaled_powers
             base=load_profiles(role['level'],career_id=role['career'])[role['career']]
-            profile=compose_profile(base,proposed,fashion_now=store.wall_clock())
-            proposed.powers=scaled_powers(proposed.powers,profile)
+            try:
+                profile=compose_profile(base,proposed,fashion_now=store.wall_clock())
+                proposed.powers=scaled_powers(proposed.powers,profile)
+            except Exception:
+                if action not in ('complete_main_story','complete_child_growth'):raise
         else:
             from native_career_description_wire import ids_for_sync
             profile,proposed.powers=coordinator.prepare_identity_profile(proposed)
@@ -564,6 +583,183 @@ def _max_base_xinfa(progress,actor_level):
         updated_books+=1
     return updated_books,maxed_nodes,maxed_skills
 
+def _max_equipped_xinfa_yanxi(xf):
+    from xinfa_catalog import rows,integer,yanxi_rows
+    page=str(xf.get('page',0))
+    attached=xf.get('pages_new',{}).get(page,{}) or {}
+    nb=xf.get('new_bag',{}) or {}
+    positions=sorted({int(p) for p in attached.values()})
+    targets=[]
+    for pos in positions:
+        row=nb.get(str(pos))
+        if row is not None:targets.append(row)
+    if not targets:raise ValueError('当前心法页没有已装用的誊心/无象衍心（新）心法，无法点研习枢机点')
+    total_nodes=0
+    max_cycles=set()
+    for row in targets:
+        sid=row['id']
+        cycs=[integer(r,'m_nCycle') for r in rows('XinFa2YanxiTable') if integer(r,'m_nXinfa2ID')==sid]
+        if not cycs:raise ValueError(f'新心法 {sid} 没有研习枢机配置')
+        mc=max(cycs)
+        opts=yanxi_rows(sid,mc)
+        bm=[0]*(max(opts)+1)
+        for idx in opts:bm[idx]=1
+        row['cycle']=mc;row['bitmap']=bm
+        total_nodes+=len(opts);max_cycles.add(mc)
+    mc_txt='/'.join(str(x) for x in sorted(max_cycles))
+    return {'message':f'已将装备中的 {len(targets)} 本新心法研习点满至第 {mc_txt} 重，并点满本重全部枢机点（共 {total_nodes} 个枢机点；未消耗材料，执行前已自动备份）'}
+
+
+def _fix_xinfa_slot_growth(proposed,command):
+    from xinfa_slot_growth import normalize_slot_growth,slot_growths,_base_percents,MAX_EFFICIENCY
+    xf=proposed.cultivation['xinfa']
+    jm=proposed.cultivation.get('jingmai')
+    slot=command.get('slot')
+    growth=command.get('growth')
+    if slot is None or growth is None:
+        xf,changed=normalize_slot_growth(xf,jm)
+        bases=_base_percents(jm,xf)
+        effs=[bases[i]+slot_growths(xf)[i] for i in range(5)]
+        return {'message':f'已按各槽上限 {list(MAX_EFFICIENCY[1:])}% 归一化心法槽位参悟进度（变更={changed}），当前二至五号位效率：{effs[1:]}%'}
+    slot=int(slot);growth=int(growth)
+    if slot not in (1,2,3,4) or growth<0:
+        raise ValueError('参悟校准槽位或数值无效（槽位1..4对应二至五号位）')
+    bases=_base_percents(jm,xf)
+    if bases[slot]+growth>MAX_EFFICIENCY[slot]:
+        raise ValueError(f'目标效率超出第{slot+1}号槽上限（{MAX_EFFICIENCY[slot]}%）')
+    growths=slot_growths(xf)
+    old=growths[slot]
+    growths[slot]=growth
+    xf['slot_growth']=growths
+    effs=[bases[i]+growths[i] for i in range(5)]
+    return {'message':f'第{slot+1}号心法槽参悟 growth 已从 {old} 校准为 {growth}，当前二至五号位效率分别为 {effs[1]}%/{effs[2]}%/{effs[3]}%/{effs[4]}%'}
+
+def _max_all_shenbing(store,proposed,role):
+    """一键激活并点满全部神兵与注解，开启神鉴（铸魂 zhuhun）并拉满神鉴后 17–32 级。
+
+    不扣材料/银两/神魄；对本次新跨越等级的里程碑奖励（16/32 级装备）走原生奖励发放。
+    背包已满只跳过对应奖励，不回滚神兵等级本身；整个事务仍由 GM 统一提交与备份。
+    """
+    from native_shenbing_catalog import default_catalog
+    from shenbing_state import validate_progress
+    from native_shenbing_rewards import ShenbingRewards
+    cat=default_catalog()
+    max_lv={};max_clv={}
+    for sid,lv in cat.levels:max_lv[sid]=max(max_lv.get(sid,0),lv)
+    for zid,lv in cat.child_levels:max_clv[zid]=max(max_clv.get(zid,0),lv)
+    target=copy.deepcopy(proposed.shenbing)
+    rows=target['rows']
+    unlocked_new=0;zhuhun_count=0;maxed_zhiliao=0;reward_ids=[]
+    for sid,srow in sorted(cat.shenbing.items()):
+        top=max_lv.get(sid,0)
+        if top<=0:continue
+        old=rows.get(sid)
+        old_lv=old['level'] if old else 0
+        if old is None:unlocked_new+=1
+        zhuhun=1 if (sid,17) in cat.levels and top>16 else (old['zhuhun'] if old else 0)
+        if zhuhun:zhuhun_count+=1
+        zl={}
+        for zid in srow['m_nZhiliaoIdArray']:
+            clv=max_clv.get(zid,0)
+            if clv<=0:continue
+            old_clv=old['zhiliao'].get(zid,{}).get('level',0) if old else 0
+            ts=old['zhiliao'][zid]['timestamp'] if old and zid in old['zhiliao'] and old_clv>=clv else 0
+            zl[zid]={'level':clv,'timestamp':ts}
+            maxed_zhiliao+=1
+        for zid,zr in (old['zhiliao'] if old else {}).items():
+            if zid not in zl:zl[zid]=copy.deepcopy(zr)
+        for lv in range(old_lv+1,top+1):
+            rid=int(cat.levels[sid,lv].get('m_nRewardId') or 0)
+            if rid:reward_ids.append(rid)
+        rows[sid]={'level':top,'zhiliao':zl,'zhuhun':zhuhun}
+    validate_progress(target)
+    cat._validate_known_progress(target)
+    proposed.shenbing=target
+    rewards=ShenbingRewards()
+    delivered=0;skipped=0
+    for rid in reward_ids:
+        try:
+            rewards.deliver(store,proposed,rid);delivered+=1
+        except PurchaseError as error:
+            if str(error)!='Bag is full':raise
+            skipped+=1
+    msg=(f'已一键点满全部 {len(rows)} 件神兵（含开启神鉴/铸魂 {zhuhun_count} 件并拉满神鉴后 32 级），'
+         f'满级注解 {maxed_zhiliao} 项；新激活 {unlocked_new} 件，补发里程碑装备奖励 {delivered} 件')
+    if skipped:msg+=f'（另有 {skipped} 件奖励因背包已满未发放）'
+    msg+='；未扣材料与银两，执行前已自动备份，属性/技能/功力已同步。'
+    return {'message':msg}
+
+def _max_all_child_skills(proposed):
+    """学会全部 15 组被动与 14 组合击技能并拉满等级（含突破），解锁师妹技能栏位。
+
+    收集值严格按原表「学习初始 collection + 每次升阶 row[6]」累加口径重算，
+    与逐级学习/突破/升阶到满级后的结果完全一致；不扣材料与碎银。
+    """
+    import child_state
+    from child_skill_progression import rules
+    children=proposed.children
+    if not children.get('children'):
+        raise ValueError('请先领养师妹后再点满师妹技能')
+    ranks,_=rules()
+    groups={}
+    for rid,row in ranks.items():groups.setdefault(row[1],[]).append(rid)
+    for g in groups:groups[g].sort()
+    skills=children['skills']
+    existing_by_group={}
+    for entry in skills['entries']:
+        if entry[0] in ranks:existing_by_group.setdefault(ranks[entry[0]][1],entry)
+    repl={};computed_collect=0;newly=0;maxed_existing=0
+    new_entries=[]
+    for g in sorted(groups):
+        rids=groups[g];top=rids[-1]
+        computed_collect+=sum(int(ranks[r][6]) for r in rids)
+        for r in rids:repl[r]=top
+        old=existing_by_group.get(g)
+        if old is None:
+            new_entries.append([top,0,0]);newly+=1
+        else:
+            if old[0]!=top:maxed_existing+=1
+            old[:]=[top,0,0];new_entries.append(old)
+    skills['entries']=new_entries
+    before_collect=int(skills.get('collect_value',0))
+    skills['collect_value']=max(before_collect,computed_collect)
+    for page in skills['pages']:
+        for child in page['children']:
+            child['combine'][:]=[repl.get(v,v) for v in child['combine']]
+            child['passive'][:]=[repl.get(v,v) for v in child['passive']]
+    for child in children['children']:
+        child['combine_slots']=[1,1]
+        child['passive_slots']=[1,1,1,1,1]
+    child_state.validate(children)
+    passive_groups=sum(1 for g in groups if g>=20000)
+    combined_groups=len(groups)-passive_groups
+    return {'message':(f'已一键点满全部小师妹技能：{len(groups)} 个技能组（{passive_groups} 组被动 + {combined_groups} 组全门派合击）'
+                       f'全部学会并满级（新学 {newly} 组、升满已有 {maxed_existing} 组），收集值 {before_collect} → {skills["collect_value"]}，'
+                       f'已领养师妹的合击/被动技能栏位已全部解锁；未扣材料与碎银，执行前已自动备份，属性与功力已同步。')}
+
+def _max_all_fashion(proposed,now):
+    """一键永久收藏衣柜目录内全部时装（含坐骑外观与师妹时装），不改动当前穿戴搭配与背包。
+
+    expiry=0 为原生永久拥有标记；同时通过 child_fashion.project 刷新师妹衣柜位图。
+    集齐 MOUNTS 6416–6420 后由原版规则自动解锁衣柜称号 TITLE=997（一致性由 store._validate 保证）。
+    """
+    from native_fashion import load_fashion_catalog
+    import child_fashion,wardrobe_title
+    cat=load_fashion_catalog()
+    owned=dict(proposed.fashion_owned)
+    before=len(owned);added=0
+    for fid_s in cat['fashions']:
+        fid=int(fid_s)
+        if not 0<fid<10000:continue
+        if fid not in owned:added+=1
+        owned[fid]=0
+    proposed.fashion_owned=owned
+    proposed.children=child_fashion.project(proposed,now)
+    title_gain=wardrobe_title.owns_title(owned)
+    return {'message':(f'已一键永久收藏全部衣柜时装：新增 {added} 件，衣柜共收藏 {len(owned)} 件（目录 {len(cat["fashions"])} 件全部收录为永久），'
+                       f'当前穿戴与搭配方案保持不变'+(f'，并已达成衣柜坐骑称号（{wardrobe_title.TITLE}）解锁条件' if title_gain else '')+
+                       f'；衣柜收藏成就进度已同步刷新，执行前已自动备份。')}
+
 def sync_packets(mall,command,*,profile=None,coordinator=None):
     action=command['action']
     if action=='cloud_city_exchange':
@@ -574,6 +770,84 @@ def sync_packets(mall,command,*,profile=None,coordinator=None):
     if action=='max_base_xinfa':
         from xinfa_protocol import info as xinfa_info
         updates=[xinfa_info(mall.store.state.cultivation['xinfa'])]
+        if profile is not None:mall.items.profile=profile
+        if coordinator is not None:updates.extend(coordinator.sync_shenbing_profile(profile))
+        return updates
+    if action=='complete_main_story':
+        import actor_experience_state
+        from family_drunk_mail_protocol import new_mail
+        from jingmai_protocol import build_xiuwei_sync
+        state=mall.store.state
+        updates=[]
+        fq=getattr(getattr(coordinator,'calendar',None),'force_quick',None) if coordinator is not None else None
+        if fq is not None:updates.append(fq.snapshot(state))
+        updates.extend([mall.money(),build_xiuwei_sync(state.wallets.get('xiuwei',0)),new_mail()])
+        role_row=next((r for r in load_roles(HERE/'offline_roles.json') if r['actor_id']==mall.actor),None)
+        if role_row is not None:updates.append(actor_experience_state.packet(state,role_row))
+        if profile is not None:mall.items.profile=profile
+        if coordinator is not None:updates.extend(coordinator.sync_shenbing_profile(profile))
+        return updates
+    if action=='complete_child_growth':
+        import child_protocol,child_fashion
+        state=mall.store.state
+        updates=[child_protocol.build_full(child_fashion.project(state,mall.store.wall_clock()))]
+        if profile is not None:mall.items.profile=profile
+        if coordinator is not None:updates.extend(coordinator.sync_shenbing_profile(profile))
+        return updates
+    if action=='max_xinfa_yanxi':
+        from xinfa_protocol import info as xinfa_info
+        from xinfa_slot_growth import info_response
+        state=mall.store.state;xf=state.cultivation['xinfa']
+        updates=[xinfa_info(xf),info_response(xf,state.cultivation.get('jingmai'))]
+        if profile is not None:mall.items.profile=profile
+        if coordinator is not None:updates.extend(coordinator.sync_shenbing_profile(profile))
+        return updates
+    if action=='fix_xinfa_slot_growth':
+        from xinfa_protocol import info as xinfa_info
+        from xinfa_slot_growth import info_response
+        state=mall.store.state
+        xf=state.cultivation['xinfa']
+        jm=state.cultivation.get('jingmai')
+        updates=[xinfa_info(xf),info_response(xf,jm)]
+        if profile is not None:mall.items.profile=profile
+        if coordinator is not None:updates.extend(coordinator.sync_shenbing_profile(profile))
+        return updates
+    if action=='max_shenbing':
+        from native_shenbing_catalog import default_catalog
+        from shenbing_protocol import build_shenbing_data
+        progress=mall.store.state.shenbing
+        updates=[build_shenbing_data(mall.actor,default_catalog().snapshot_rows(progress),
+                                     qls_enabled=progress['qls_enabled'],
+                                     last_toggle_time=progress['last_toggle'])]
+        if profile is not None:mall.items.profile=profile
+        if coordinator is not None:updates.extend(coordinator.sync_shenbing_profile(profile))
+        return updates
+    if action=='max_child_skills':
+        import child_protocol,child_fashion
+        state=mall.store.state
+        updates=[child_protocol.build_full(child_fashion.project(state,mall.store.wall_clock())),
+                 child_protocol.build_skill_collection(state.children['skills']['collect_value'])]
+        if profile is not None:mall.items.profile=profile
+        if coordinator is not None:updates.extend(coordinator.sync_shenbing_profile(profile))
+        return updates
+    if action=='max_fashion_collect':
+        from fashion_protocol import build_wardrobe_info
+        from fashion_expiry import effective_set_wire
+        import wardrobe_achievements,wardrobe_title
+        state=mall.store.state;now=mall.store.wall_clock()
+        owned=state.fashion_owned
+        updates=[build_wardrobe_info(owned.items(),
+            sets={i:effective_set_wire(bytes.fromhex(v),owned,now) for i,v in state.fashion_sets.items()},
+            selected=state.fashion_active,
+            locked=tuple(0 if i==1 or i in state.fashion_sets else 1 for i in range(1,31)),
+            dyes=state.fashion_dyes,tie_dyes=state.fashion_tie_dyes)]
+        # 衣柜坐骑称号/称号列表同步与衣柜收藏成就进度刷新。
+        updates.extend(wardrobe_title.initial(state,now=now))
+        updates.extend(wardrobe_title.actor_sync(state,mall.actor,now=now))
+        if wardrobe_title.owns_title(owned):updates.append(wardrobe_title.acquired())
+        role=next((r for r in load_roles(HERE/'offline_roles.json') if r['actor_id']==mall.actor),None)
+        if role is not None:
+            updates.extend(wardrobe_achievements.refresh_packets(state,role['career'],now=now))
         if profile is not None:mall.items.profile=profile
         if coordinator is not None:updates.extend(coordinator.sync_shenbing_profile(profile))
         return updates

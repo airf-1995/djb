@@ -54,6 +54,95 @@ def base_skills(progress):
     # Repeat per occupied square: server attribute composition must count each
     # equipped piece, while any learned-skill display may deduplicate IDs.
     return sorted(int(_piece(s)['iBaseAttrID']) for b in progress.get('boards',[]) for s in b['slots'] if s)
+
+
+_QUALITY_RANK={'GREEN':0,'BLUE':1,'PURPLE':2,'GOLD':3,'ORANGE':4}
+
+
+def quality_rank(value):
+    text=str(value)
+    if text.startswith('CHESS_QUALITY_'):text=text[len('CHESS_QUALITY_'):]
+    if text in _QUALITY_RANK:return _QUALITY_RANK[text]
+    if text.isdigit():return int(text)
+    raise ValueError('未知经纬棋子品质 '+str(value))
+
+
+def _scaled_source(base,scale_id,source_key):
+    from additional_attributes import definitions,f32
+    from langwen_advanced import tables as langwen_tables
+    scale=langwen_tables()['scales'][int(scale_id)]
+    categories=scale['m_nAttribCategoryId'].split(';')
+    factors=scale['m_fScaleFactor'].split(';')
+    if len(categories)!=len(factors):raise ValueError('经纬缩放分类与系数数量不符')
+    defs=definitions();out=[]
+    for category_id,factor in zip(categories,factors):
+        category=langwen_tables()['categories'][int(category_id)]
+        coefficient=f32(float(factor))
+        row=dict(source_key=source_key+':scale:'+category_id,source_kind='jingwei_addit',
+                 primary=[0]*6,fight=[0]*169,explicit_rating=0,explicit_pve_rating=0,unresolved_nonzero=[])
+        for i,flag in enumerate(('bLiDao','bGenGu','bYuanQi','bShenFa','bDongCha','bRenJin')):
+            if category.get(flag)=='TRUE':row['primary'][i]=f32(f32(sum(r['primary'][i] for r in base))*coefficient)
+        for enum in filter(None,category.get('eCommonAttr','').split(';')):
+            i=int(defs[enum]['Id'])-1
+            row['fight'][i]=f32(f32(sum(r['fight'][i] for r in base))*coefficient)
+        if category.get('bGongLi')=='TRUE':row['explicit_rating']=f32(sum(r['explicit_rating'] for r in base)*coefficient)
+        out.append(row)
+    return out
+
+
+def attribute_sources(progress):
+    """经纬棋子基础属性、连携、通盘与境界属性（全部在功力来源之前并入）。"""
+    from additional_attributes import normalize,f32
+    t=tables()
+    pieces={int(r['iID']):r for r in t['ChessPieceCfgTable']}
+    boards_cfg={int(r['iId']):r for r in t['ChessBoardCfgTable']}
+    slots_cfg={(int(r['iBoardId']),int(r['iRow'])-1,int(r['iCol'])-1):r for r in t['ChessBoardSlotCfgTable']}
+    comm=t['ChessCommCfgTable'][0]
+    result=[]
+    total_gold=0
+    for board in progress.get('boards',[]):
+        board_id=board['id'];cells=board.get('slots',[])
+        if len(cells)<25:cells=[*cells,*([0]*(25-len(cells)))]
+        grid={}
+        for index,key in enumerate(cells):
+            if key:grid[(index//5,index%5)]=int(key)
+        activated=0
+        for (r,c),key in sorted(grid.items()):
+            piece=pieces.get(key)
+            if piece is None:continue
+            individual=normalize(int(piece['iBaseAttrID']),source_kind='jingwei_piece')
+            slot=slots_cfg.get((board_id,r,c))
+            if slot and slot.get('eSlotType')=='CHESS_SLOT_TYPE_CENTER' and slot.get('iAdditionRate'):
+                rate=f32(float(slot['iAdditionRate']))
+                individual['primary']=[f32(f32(v)*rate) for v in individual['primary']]
+                individual['fight']=[int(f32(f32(v)*rate)) for v in individual['fight']]
+                individual['explicit_rating']=f32(f32(individual.get('explicit_rating',0))*rate)
+                individual['source_key']+=':center:'+str(rate)
+            result.append(individual)
+            if quality_rank(piece['eChessQuality'])>=int(comm['iTotalChessDecoQuality']):total_gold+=1
+            qualities=[q.strip() for q in str(piece.get('eAdditQuality','')).split(';') if q.strip()]
+            counts=[int(v) for v in str(piece.get('iAdditNum','')).split(';') if v.strip()]
+            scales=[int(v) for v in str(piece.get('iAdditScaleID','')).split(';') if v.strip()]
+            for tier,(need,required_quality,scale_id) in enumerate(zip(counts,qualities,scales)):
+                threshold=quality_rank(required_quality)
+                neighbors=sum(1 for dr,dc in ((-1,0),(1,0),(0,-1),(0,1))
+                              if (r+dr,c+dc) in grid and quality_rank(pieces[grid[(r+dr,c+dc)]]['eChessQuality'])>=threshold)
+                if neighbors>=need:
+                    result.extend(_scaled_source([individual],scale_id,f'jingwei_addit:{board_id}:{r}:{c}:{key}:{tier}'))
+                    activated+=1
+        cfg=boards_cfg.get(board_id)
+        if cfg:
+            thresholds=[int(v) for v in cfg.get('iAdditNum','').split(';') if v.strip()]
+            effects=[int(v) for v in cfg.get('iAdditEffect','').split(';') if v.strip()]
+            for threshold,effect_id in zip(thresholds,effects):
+                if activated>=threshold:
+                    result.append(normalize(effect_id,source_kind='jingwei_tongpan'))
+    thresholds=[int(v) for v in comm.get('iTotalChessCnt','').split(';') if v.strip()]
+    effects=[int(v) for v in comm.get('iTotalChessDecoEffect','').split(';') if v.strip()]
+    for threshold,effect_id in zip(thresholds,effects):
+        if total_gold>=threshold:
+            result.append(normalize(effect_id,source_kind='jingwei_jingjie'))
+    return result
 def validate_scheme_ownership(progress):
     owned=Counter({int(k):v for k,v in progress.get('bag',{}).items()})
     owned.update(k for b in progress.get('boards',[]) for k in b['slots'] if k)

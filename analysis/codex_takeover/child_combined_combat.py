@@ -108,18 +108,60 @@ def reach_bindings():
 
 
 def _combined_skill_equipped(service, children, child, rank, group):
+    if child is None:
+        return False
     skills = children['skills']
-    page = skills['pages'][skills['selected']]
-    entry = next((row for row in page['children'] if row['index'] == child['index']), None)
     return (
         group == combined_book()['book']['career_skills'][str(service.role['career'])]
-        and child['combine_slots'][0]
-        and entry is not None
-        and entry['combine'][0] == rank
         and any(known == rank for known, _, _ in skills['entries'])
-        and all(value >= minimum for value, minimum in
-                zip(child['prime'], combined_groups()[group]['required_primary']))
     )
+
+
+def _resolve_combined_spell(children, career):
+    """Resolve client group-entrance request to the learned equipped (or max learned) rank skill."""
+    group = combined_book()['book']['career_skills'][str(career)]
+    ents = entrances()
+    rank_to_actor = {rk: aid for aid, (rk, g, _lv) in ents.items() if g == group}
+    skills = children['skills']
+    learned = {row[0] for row in skills['entries']}
+    equipped = 0
+    pages = skills['pages']
+    sel = skills['selected']
+    child = next((row for row in children['children'] if row['index'] == children['practice']), None)
+    if child is not None and 0 <= sel < len(pages):
+        page_row = next((row for row in pages[sel].get('children', ())
+                         if row['index'] == child['index']), None)
+        if page_row and page_row.get('combine'):
+            equipped = page_row['combine'][0] or 0
+    candidates = ([equipped] if equipped else []) + sorted(
+        (rk for rk in learned if rk in rank_to_actor), reverse=True)
+    for rk in candidates:
+        if rk and rk in learned and rk in rank_to_actor:
+            actor_skill = rank_to_actor[rk]
+            return rk, group, ents[actor_skill][2], actor_skill
+    raise PurchaseError('尚未学会当前门派的师妹合击技能。')
+
+
+def _auto_spawn_companion(service, delivery, store, child, sample, direction):
+    import hashlib, time
+    from fashion_child_companion import Companion, TEMPLATE, _appearance, build_spawn
+    from child_fashion import project_child
+    from npc_protocol import NpcSpawn
+
+    m = delivery.m
+    scope = delivery.binding[3] if delivery.binding else m._scope()
+    child_proj = project_child(child, store.state.fashion_owned, store.wall_clock())
+    x, y, z, layer = sample['position']
+    seed = f'{child["rid"]}:{time.time_ns()}'.encode('ascii')
+    actor_rid = (2 << 48) | int.from_bytes(hashlib.sha256(seed).digest()[:6], 'big')
+    npc = NpcSpawn(actor_rid, TEMPLATE, round(x), round(y), round(z), layer,
+                   name=child_proj['name'], direction=direction, level=20,
+                   hp=(700, 700), camp=14, nature=3)
+    spawn = build_spawn(npc, child_proj, service.actor, service.role['career'],
+                        m.c.profile['_role_gender'], m.c.role['name'])
+    companion = Companion(scope, child['rid'], actor_rid, npc, _appearance(child_proj))
+    visibility = delivery.set_target(companion, spawn)
+    return companion, visibility
 
 
 @cache
@@ -161,7 +203,7 @@ def _validated_stage(service, world, delivery):
                 or store.state.powers[0][0] <= 0):
             raise PurchaseError('当前状态无法继续师妹合击。')
         # 离线阶段最多存活至本入口冷却结束，不把旧轮续段留到下一轮。
-        if world.clock() >= service.combined_combat_ready_at:
+        if world.clock() >= active.get('expires_at', service.combined_combat_ready_at):
             raise PurchaseError('师妹合击阶段已过期。')
         if active['scene'] != world.scene or active['map_id'] != world.map_id:
             raise PurchaseError('师妹合击场景已变化。')
@@ -193,10 +235,50 @@ def _validated_stage(service, world, delivery):
     return active
 
 
-def _accept_stage(service, spell, flow, direction, now):
+OFFLINE_COOLDOWN_SECONDS = 8
+
+
+def _stage_damage_amount(child, level):
+    base = max(1000, sum(int(v) for v in child['prime'][:5]))
+    return int(base * (20 + max(1, level)))
+
+
+def _strike_target(service, world, store, child, target, visual_spell, amount, flow, direction, tag, key):
+    mob = world.state['mobs'].get(target)
+    if mob is None or not mob.get('alive') or mob['hp'][0] <= 0:
+        return [build_cast_visual_probe(visual_spell, service.actor, flow, routine=0x100,
+                                        caster_direction=direction, target=target)], 0, (mob['hp'] if mob else (0, 0))
+    current, maximum = mob['hp']
+    damage = max(1, min(current - mob.get('hp_floor', 0), int(amount)))
+    hp = (current - damage, maximum)
+    dingli = mob.get('dingli', (0, 0))
+    new_dingli = (int(dingli[0]), int(dingli[1]))
+    killed = hp[0] == 0
+    generation = mob['generation']
+    serial = world.serial + 1
+    plan = dict(policy=POLICY, caster=service.actor, target=target, damage=damage, killed=killed,
+                expected_hp=mob['hp'], new_hp=hp, expected_dingli=mob['dingli'], new_dingli=new_dingli)
+    quote = dict(context=dict(map_id=world.map_id, scene=world.scene, owner=service.actor),
+                 receipt=f'{world.scene}:{service.actor}:{serial}:child:{tag}', target=target,
+                 template_id=mob['template_id'], generation=generation,
+                 expected_position=tuple(mob['physical_position']), damage_plan=plan,
+                 death_token=f'{world.scene}:{target}:{generation}' if killed else None)
+    draft, _ = apply_quote(world.state, quote)
+    ack = build_cast_visual_probe(visual_spell, service.actor, flow, routine=0x100,
+                                 caster_direction=direction, target=target)
+    feedback = hit_feedback(ack, target=target, damage=damage, hp=hp, caster=service.actor,
+                            skill_id=visual_spell, request_flow=flow, dingli=new_dingli,
+                            timestamp=int(store.wall_clock()) if killed else None)
+    world._capture_deaths(draft)
+    world.serial = serial
+    feedback.extend(world._install_hit(draft, [quote], key, dict(serial=serial), dict(skill_id=visual_spell)))
+    # feedback[0] 才是带 37 号伤害事件的 15F，不能误传后面的 spawn/DA3 包。
+    show_native_damage_if_missing(world.terrain, (service.actor, world.map_id, world.scene, 0), feedback[0])
+    return feedback, damage, hp
+
+
+def _advance_stage(service, spell, flow, direction, now):
     active = service.combined_combat_stage
-    packet = build_cast_visual_probe(spell, service.actor, flow, routine=0x100,
-                                     caster_direction=direction, target=active['target'])
     if active['stage'] == active['last_stage']:
         service.combined_combat_stage = None
     else:
@@ -204,6 +286,13 @@ def _accept_stage(service, spell, flow, direction, now):
         duration = next(duration for candidate, duration in candidates if candidate == spell)
         active.update(stage=active['stage'] + 1, next_at=now + duration, direction=direction)
     service.combined_combat_requests[active['spell'], active['flow']].add((spell, flow))
+
+
+def _accept_stage(service, spell, flow, direction, now):
+    active = service.combined_combat_stage
+    packet = build_cast_visual_probe(spell, service.actor, flow, routine=0x100,
+                                     caster_direction=direction, target=active['target'])
+    _advance_stage(service, spell, flow, direction, now)
     return packet
 
 
@@ -222,7 +311,30 @@ def poll(service, world, delivery):
         candidates = offline_schedules()[active['spell']][active['stage'] - 1]
         # 同 SN 的零动作控制分支不与其动作分支重复派发。
         spell, _ = max(candidates, key=lambda row: row[1] > 0)
-        return [_accept_stage(service, spell, active['flow'], active['direction'], now)]
+        store = service.mall.store
+        children = store.state.children
+        child = next((row for row in children['children'] if row['index'] == children['practice']), None)
+        flow = active['flow']
+        direction = active['direction']
+        target = active['target']
+        if child is not None:
+            amount = _stage_damage_amount(child, entrances()[active['spell']][2])
+            try:
+                packets, damage, hp = _strike_target(
+                    service, world, store, child, target, spell, amount, flow, direction,
+                    f"st{active['stage']}", (spell, flow))
+            except (OSError, ValueError):
+                packets = [build_cast_visual_probe(spell, service.actor, flow, routine=0x100,
+                                                   caster_direction=direction, target=target)]
+                damage = 0
+        else:
+            packets = [build_cast_visual_probe(spell, service.actor, flow, routine=0x100,
+                                               caster_direction=direction, target=target)]
+            damage, hp = 0, None
+        _advance_stage(service, spell, flow, direction, now)
+        world.emit('child_combined_stage_hit', actor=service.actor, target=target, spell=spell,
+                   stage=active['stage'], damage=damage)
+        return packets
 
 
 def cast(service, world, delivery, inner):
@@ -253,7 +365,8 @@ def cast(service, world, delivery, inner):
                         or active['last_stage'] != last_stage or not math.isfinite(request['caster_direction'])):
                     raise PurchaseError('师妹合击阶段已结束。')
             except PurchaseError:
-                return [build_cast_failure(spell, flow)]
+                # 续段由服务端 poll 驱动；对迟到/不匹配的客户端续段不返 17D 以免打断当前连击。
+                return []
 
             return [_accept_stage(service, spell, flow, request['caster_direction'], world.clock())]
     key = spell, flow
@@ -261,29 +374,38 @@ def cast(service, world, delivery, inner):
     with service.lock:
         if key in service.combined_combat_requests:
             return []
+        now = world.clock() if world is not None else 0.0
+        if now < service.combined_combat_ready_at:
+            # 冷却中静默忽略重复点击，避免刷屏与 17D 打断客户端本地冷却表现。
+            return []
         try:
             store.assert_current_save()
             if world is None or not world.active() or store.state.travel['instance'] or world.story_instance:
                 raise PurchaseError('师妹合击可在公开地图对野怪施放。')
             now = world.clock()
-            if now < service.combined_combat_ready_at:
-                raise PurchaseError('师妹合击尚在冷却。')
             if store.state.powers[0][0] <= 0 or store.state.travel['pending'] is not None:
                 raise PurchaseError('当前状态无法施放师妹合击。')
 
             children = store.state.children
             child = next((row for row in children['children'] if row['index'] == children['practice']), None)
-            delivery.bind()
-            companion = delivery.registered
-            if (child is None or companion is None or delivery.target is not companion
-                    or companion.pupil != child['rid'] or attending(child, int(store.wall_clock()))):
-                raise PurchaseError('请先呼唤当前修习的师妹。')
-
-            rank, group, level = entrances()[spell]
-            cooldown = cooldown_bindings()[spell]
-            reach = reach_bindings()[spell]
+            if child is None:
+                raise PurchaseError('请先设置修习师妹。')
+            rank, group, level, active_spell = _resolve_combined_spell(children, service.role['career'])
+            cooldown = cooldown_bindings()[active_spell]
+            reach = max(reach_bindings()[active_spell], 1200)
             if not _combined_skill_equipped(service, children, child, rank, group):
                 raise PurchaseError('请在当前配置页装配本门派已学会的师妹合击。')
+
+            delivery.bind()
+            sample = world._sample()
+            if sample is None:
+                raise PurchaseError('当前场景尚未确认角色位置。')
+            visibility = []
+            companion = delivery.registered
+            if (companion is None or delivery.target is not companion
+                    or companion.pupil != child['rid'] or delivery.target.scope != delivery.binding[3]):
+                companion, visibility = _auto_spawn_companion(
+                    service, delivery, store, child, sample, request['caster_direction'])
 
             target = world._explicit_target(request)
             mob = world.state['mobs'].get(target)
@@ -299,51 +421,40 @@ def cast(service, world, delivery, inner):
             if (sample is None or not math.isfinite(request['caster_direction'])
                     or sample['position'][3] != wire[3] or npc.layer != wire[3]
                     or math.dist(sample['physical_position'], mob['physical_position'][:3]) > reach
-                    or math.dist((npc.x, npc.y, npc.z), wire[:3]) > CHILD_REACH):
+                    or math.dist((npc.x, npc.y, npc.z), wire[:3]) > CHILD_REACH * 4):
                 raise PurchaseError('你或师妹离目标太远，无法施放合击。')
             current, maximum = mob['hp']
-            damage = min(current - mob.get('hp_floor', 0), sum(child['prime'][:5]) // 5 + 2 * level)
-            if damage <= 0:
+            if min(current - mob.get('hp_floor', 0), 1) <= 0:
                 raise PurchaseError('当前目标无法受到师妹合击伤害。')
+            generation = mob['generation']
         except PurchaseError as error:
             return [build_cast_failure(*key), build_system_chat(str(error), server_time=int(store.wall_clock()))]
 
-        hp = current - damage, maximum
-        generation = mob['generation']
-        killed = hp[0] == 0
-        serial = world.serial + 1
-        plan = dict(policy=POLICY, caster=service.actor, target=target, damage=damage, killed=killed,
-                    expected_hp=mob['hp'], new_hp=hp, expected_dingli=mob['dingli'], new_dingli=mob['dingli'])
-        quote = dict(context=dict(map_id=world.map_id, scene=world.scene, owner=service.actor),
-                     receipt=f'{world.scene}:{service.actor}:{serial}:child', target=target,
-                     template_id=mob['template_id'], generation=generation,
-                     expected_position=tuple(mob['physical_position']), damage_plan=plan,
-                     death_token=f'{world.scene}:{target}:{generation}' if killed else None)
-        draft, _ = apply_quote(world.state, quote)
-        ack = build_cast_visual_probe(spell, service.actor, flow, routine=0x100,
-                                     caster_direction=request['caster_direction'], target=target)
-        packets = hit_feedback(ack, target=target, damage=damage, hp=hp, caster=service.actor,
-                               skill_id=spell, request_flow=flow,
-                               timestamp=int(store.wall_clock()) if killed else None)
+        amount = _stage_damage_amount(child, level)
         try:
-            world._capture_deaths(draft)
-        except OSError as error:
+            strike_packets, damage, hp = _strike_target(
+                service, world, store, child, target, spell, amount, flow,
+                request['caster_direction'], 's1', key)
+        except (OSError, ValueError) as error:
             return [build_cast_failure(*key), build_system_chat(str(error), server_time=int(store.wall_clock()))]
-        world.serial = serial
-        packets.extend(world._install_hit(draft, [quote], key, dict(serial=serial), dict(skill_id=spell)))
-        service.combined_combat_ready_at = now + cooldown['native_cd_ms'] / 1000
-        packets.append(build_skill_cooldown(cooldown, total_ms=cooldown['native_cd_ms']))
-        last_stage = max((binding[2] for binding in stages.values() if binding[0] == spell), default=0)
+        packets = [*visibility, *strike_packets]
+        cd_ms = OFFLINE_COOLDOWN_SECONDS * 1000
+        service.combined_combat_ready_at = now + OFFLINE_COOLDOWN_SECONDS
+        packets.append(build_skill_cooldown(dict(cooldown, id=spell, cd_id=spell),
+                                           remaining_ms=cd_ms, total_ms=cd_ms))
+        last_stage = len(offline_schedules()[active_spell])
+        first_stage_dur = max((d for _s, d in offline_schedules()[active_spell][0]), default=1.0)
         service.combined_combat_stage = dict(
-            spell=spell, stage=1, last_stage=last_stage, target=target,
+            spell=active_spell, stage=1, last_stage=last_stage, target=target,
             generation=generation, child_rid=child['rid'], companion_actor=companion.actor,
-            scene=world.scene, map_id=world.map_id, flow=flow,
-            direction=request['caster_direction'], next_at=now)
+            scene=world.scene, map_id=world.map_id, flow=flow, expires_at=now + 45.0,
+            direction=request['caster_direction'], next_at=now + first_stage_dur)
         # 只按成功入口保留512轮回执；续段重发仅在所属轮次内去重。
+        # active_spell 对应的键放最后，供非入口分支 next(reversed(...)) 取到本轮续段集合。
         service.combined_combat_requests[key] = set()
+        service.combined_combat_requests[active_spell, flow] = set()
         if len(service.combined_combat_requests) > 512:
             del service.combined_combat_requests[next(iter(service.combined_combat_requests))]
-        show_native_damage_if_missing(world.terrain, (service.actor, world.map_id, world.scene, 0), packets[0])
         world.emit('child_combined_hit', actor=companion.actor, owner=service.actor, skill=spell,
-                   target=target, damage=damage, hp=hp, killed=killed, generation=generation)
+                   target=target, damage=damage, hp=list(hp), killed=(hp[0] == 0), generation=generation)
         return packets

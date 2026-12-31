@@ -290,12 +290,17 @@ class Skills:
                 self.emit('native_jump_cleanup_rejected',actor=self.actor,spell=spell,flow=request['request_flow'],reason=str(error))
                 return []
         from native_first_jump import STAGES, qualified
-        if spell in self.jump_ids or spell in STAGES:
+        if spell in self.jump_ids or spell in STAGES or spell == 1102001:
             from native_jump import validate_jump
-            try:validate_jump(request,inner,self.actor)
+            try:
+                vreq = dict(request, selected_target_id=0) if spell == 1102001 else request
+                validate_jump(vreq,inner,self.actor)
             except ValueError as error:
                 self.emit('native_jump_rejected',actor=self.actor,spell=spell,flow=request['request_flow'],reason=str(error))
                 return []
+        if spell == 1102001:
+            # 高跳由客户端本地运动预测直接执行；返回空包而非17D失败，避免打断原生上升路径。
+            return []
         if (self.wudu_advanced or self.gaibang_xp or self.entry_skills) and int.from_bytes(inner[16:24],'big')!=self.actor:return []
         if spell in STAGES:
             if not qualified(self.profile)or not self.entry_skills or not self.entry_skills.handles(spell):

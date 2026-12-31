@@ -2,7 +2,7 @@
 from copy import deepcopy
 from hashlib import sha256
 
-from cultivation_state import MAX_HISTORY
+from cultivation_state import MAX_HISTORY, prune_history
 from native_purchase_store import Offer, PurchaseError, transaction_lock
 import rare_collection_protocol as wire
 import rare_rewards
@@ -34,8 +34,6 @@ def handle(service, mid, inner):
                 raise PurchaseError('收藏心力未达到原奖励要求')
             if [exp,index] in store.state.rare_rewards:
                 raise PurchaseError('此档位奖励已经领取')
-            if len(store.state.cultivation_history) >= MAX_HISTORY:
-                raise PurchaseError('收藏心力领奖回执已满')
             draft = deepcopy(store.state)
             row = tiers[exp][index]
             for tid, amount, flags in zip(row['m_nItemIdArray'],row['m_nItemNumArray'],row['m_nItemBindArray'],strict=True):
@@ -45,6 +43,7 @@ def handle(service, mid, inner):
             draft.rare_rewards.append([exp,index])
             reply = wire.reward_result(0, exp, index)
             packets = [*mall.snapshot_packets(draft), wire.state_info(draft), reply]
+            prune_history(draft.cultivation_history)
             draft.cultivation_history[token] = dict(system='equipment',command=command,response=[reply.hex()])
             store._commit(draft)
             mall._restore()

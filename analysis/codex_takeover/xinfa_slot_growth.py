@@ -10,6 +10,7 @@ Table source: 2026-12-28 Data/Table/Acupoint/AcupointXinfaSlotTierTable.xml & Ac
 """
 import copy
 from decimal import Decimal
+from pathlib import Path
 import secrets
 import struct
 
@@ -19,13 +20,15 @@ INFO_REQ, INFO_RSP = 0x4582, 0x4583
 UPGRADE_REQ, UPGRADE_RSP = 0x4580, 0x4581
 REQUESTS = frozenset((INFO_REQ, UPGRADE_REQ))
 
-# AcupointGlobalTable.xml: m_nMajorAttrRateMax / m_nAssis1..4AttrRateMax
-MAX_EFFICIENCY = (100, 100, 90, 80, 70)
+# 心法槽位参悟正确上限（一号位固定100%不开放，二/三/四/五号位分别为90%/70%/50%/30%）。
+# 与 AcupointXinfaSlotTierTable 原生档位区间 id=1..20 的上界完全对应：
+# 二号位70->90，三号位40->70，四号位20->50，五号位10->30；id=21..40 是混入的扩展档，不应参与普通参悟。
+MAX_EFFICIENCY = (100, 90, 70, 50, 30)
 BASE_EFFICIENCY_FALLBACK = (100, 70, 40, 20, 10)
 COST_ITEM_ID = 151401  # 衍心注解
 
 # AcupointXinfaSlotTierTable.xml: (id, slot_id, lower_percent, upper_percent, probability, item_id, single_cost, concentrated_cost)
-TIERS = (
+_ALL_TIERS = (
     (1, 1, 70, 75, 500, 151401, 18, 225),
     (2, 1, 75, 80, 500, 151401, 18, 250),
     (3, 1, 80, 85, 300, 151401, 20, 360),
@@ -68,6 +71,9 @@ TIERS = (
     (40, 4, 65, 70, 500, 151401, 18, 180),
 )
 
+# 仅保留不超过各槽正确上限的原生档位（id 1..20，区间上界 90/70/50/30）。
+TIERS = tuple(row for row in _ALL_TIERS if row[0] <= 20)
+
 
 def slot_growths(progress) -> list[int]:
     raw = (progress or {}).get('slot_growth')
@@ -89,15 +95,56 @@ def slot_fail_counts(progress) -> list[int]:
     return out
 
 
-def _base_percents(jingmai_progress) -> list[int]:
+_BASE_OVERRIDES_PATH = Path(__file__).resolve().parent / 'static' / 'xinfa' / 'slot_base_overrides.json'
+
+
+def _runtime_base_overrides() -> list[int] | None:
+    """Optional exact slot bases reported from the live client formula."""
+    try:
+        if not _BASE_OVERRIDES_PATH.is_file():
+            return None
+        import json
+        data = json.loads(_BASE_OVERRIDES_PATH.read_text(encoding='utf-8'))
+        bases = data.get('bases')
+        if isinstance(bases, list) and len(bases) == 5:
+            out = [int(round(float(v))) for v in bases]
+            if out[0] == 100 and all(0 <= b <= 100 for b in out):
+                return out
+    except Exception:
+        pass
+    return None
+
+
+def _base_percents(jingmai_progress, xinfa_progress=None) -> list[int]:
+    ov = _runtime_base_overrides()
+    if ov is not None:
+        return ov
     if jingmai_progress is not None:
         try:
             from xinfa_attributes import slot_weights
-            weights = slot_weights(jingmai_progress)
+            weights = slot_weights(jingmai_progress, None)
             return [int(round(Decimal(w) * 100)) for w in weights[:5]]
         except Exception:
             pass
     return list(BASE_EFFICIENCY_FALLBACK)
+
+
+def normalize_slot_growth(progress, jingmai_progress=None):
+    """Clamp per-slot growth so base + growth never exceeds MAX_EFFICIENCY.
+
+    Returns (new_progress, changed_bool). Slot 0 (一号位) stays 0.
+    """
+    new = copy.deepcopy(progress) if isinstance(progress, dict) else {'slot_growth': [0] * 5}
+    growths = slot_growths(new)
+    bases = _base_percents(jingmai_progress, new)
+    before = list(growths)
+    for s in range(5):
+        cap_g = max(0, MAX_EFFICIENCY[s] - bases[s]) if s > 0 else 0
+        growths[s] = max(0, min(growths[s], cap_g))
+    new['slot_growth'] = growths
+    if new['slot_growth'] != before:
+        return new, True
+    return new, False
 
 
 def find_tier(slot: int, cur_efficiency: int):
@@ -125,9 +172,10 @@ def effective_probability(tier: dict | None, fail_count: int) -> int:
 
 def encode_slot_info(progress, jingmai_progress=None) -> bytes:
     """Encode stXinfa2_slot_info_rsp (64 bytes, binary-verified @ 0x1471340)."""
+    progress, _ = normalize_slot_growth(progress or {}, jingmai_progress)
     growths = slot_growths(progress)
     fails = slot_fail_counts(progress)
-    bases = _base_percents(jingmai_progress)
+    bases = _base_percents(jingmai_progress, progress)
     parts = []
     for slot in range(5):
         g = growths[slot]
@@ -163,7 +211,7 @@ def quote(role, progress, request, wall_now, *, randbelow=None):
 
     mid = request['mid']
     jingmai = role.get('jingmai_progress')
-    new = copy.deepcopy(progress)
+    new, _ = normalize_slot_growth(progress, jingmai)
     if mid == INFO_REQ:
         return dict(
             progress=new,
@@ -186,17 +234,17 @@ def quote(role, progress, request, wall_now, *, randbelow=None):
 
     growths = slot_growths(new)
     fails = slot_fail_counts(new)
+
+    bases = _base_percents(jingmai, new)
+    cur_eff = bases[slot] + growths[slot]
+    if cur_eff >= MAX_EFFICIENCY[slot] or growths[slot] >= max(0, MAX_EFFICIENCY[slot] - bases[slot]):
+        raise ValueError(f'第{slot + 1}号心法槽参悟效率已达上限（{MAX_EFFICIENCY[slot]}%），无法继续参悟')
     if growths[slot] != expected:
         raise ValueError('心法槽位参悟进度已变化')
 
-    bases = _base_percents(jingmai)
-    cur_eff = bases[slot] + growths[slot]
-    if cur_eff >= MAX_EFFICIENCY[slot]:
-        raise ValueError('该心法槽位效率已达上限')
-
     tier = find_tier(slot, cur_eff)
     if tier is None:
-        raise ValueError('当前槽位效率暂无可用参悟档位')
+        raise ValueError(f'第{slot + 1}号心法槽已达参悟上限，无法继续参悟')
 
     cost_num = tier['concentrated_cost'] if mode == 1 else tier['single_cost']
     materials = [dict(template_id=tier['item_id'], count=cost_num)]

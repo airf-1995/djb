@@ -4,7 +4,7 @@ from dataclasses import replace
 from hashlib import sha256
 import struct
 
-from cultivation_state import MAX_HISTORY
+from cultivation_state import MAX_HISTORY, prune_history
 from native_purchase_store import (FamilySavePending,MAX_MONEY,Offer,PurchaseError,PurchaseStore,
     commit_family_saves,purchase_save_guard,transaction_lock)
 from native_rare_bag import deliver_reward,snapshot
@@ -42,8 +42,6 @@ def handle(service,mid,inner):
                     mall.money(),rare_merchant_protocol.info(store.state,now),
                     rare_collection_protocol.state_info(store.state),
                     *map(bytes.fromhex,previous['response'])]
-            if len(store.state.cultivation_history)>=MAX_HISTORY:
-                raise PurchaseError('奇珍互赠事务回执已满')
             draft = deepcopy(store.state)
             row = rules.view(draft.rare_exchange,now)
             if mid==wire.SEND:
@@ -108,6 +106,7 @@ def handle(service,mid,inner):
                 reply = wire.reward(0,condition)
             row['last_time'] = now
             draft.rare_exchange = row
+            prune_history(draft.cultivation_history)
             draft.cultivation_history[token] = dict(system='equipment',command=command,response=[reply.hex()])
             money = bytearray(mall.money())
             for key,index in (('silver',0),('bound_points',2)):

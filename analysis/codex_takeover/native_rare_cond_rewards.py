@@ -3,7 +3,7 @@ from copy import deepcopy
 from hashlib import sha256
 import struct
 
-from cultivation_state import MAX_HISTORY
+from cultivation_state import MAX_HISTORY, prune_history
 from native_purchase_store import MAX_MONEY, PurchaseError, transaction_lock
 import rare_collection_protocol as wire
 import rare_cond_rewards
@@ -40,8 +40,6 @@ def handle(service, mid, inner):
             cards = collected(store.state)
             if not rare_cond_rewards.eligible(cards, condition):
                 raise PurchaseError('套系尚未达到原收藏进度')
-            if len(store.state.cultivation_history) >= MAX_HISTORY:
-                raise PurchaseError('收藏套系领奖回执已满')
             draft = deepcopy(store.state)
             packets = []
             if reward is not None:
@@ -57,6 +55,7 @@ def handle(service, mid, inner):
             packets = [*mall.snapshot_packets(draft), *packets,
                        *wire.sync(cards, draft.rare_cond_rewards),
                        wire.state_info(draft), reply]
+            prune_history(draft.cultivation_history)
             draft.cultivation_history[token] = dict(system='equipment', command=command, response=[reply.hex()])
             store._commit(draft)
             mall._restore()

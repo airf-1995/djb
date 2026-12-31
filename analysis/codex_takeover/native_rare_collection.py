@@ -3,7 +3,7 @@ from copy import deepcopy
 from dataclasses import replace
 from hashlib import sha256
 
-from cultivation_state import MAX_HISTORY
+from cultivation_state import MAX_HISTORY, prune_history
 from native_purchase_store import PurchaseError, transaction_lock
 from native_rare_bag import snapshot
 from rare_collection_state import DEFAULT_THEME, catalog, collected, unlocked_themes
@@ -43,8 +43,6 @@ def handle(service, mid, inner):
                     return [wire.theme_result(0, store.state.rare_collection_themes['selected'])]
                 return [*snapshot(store.state), *wire.sync(collected(store.state), store.state.rare_cond_rewards),
                         *map(bytes.fromhex, previous['response'])]
-            if len(store.state.cultivation_history) >= MAX_HISTORY:
-                raise PurchaseError('奇珍收藏回执已满')
             draft = deepcopy(store.state)
             if change_theme:
                 if rows != DEFAULT_THEME and rows not in unlocked_themes(draft):
@@ -52,6 +50,7 @@ def handle(service, mid, inner):
                 draft.rare_collection_themes.setdefault('from_gift', [])
                 draft.rare_collection_themes['selected'] = rows
                 reply = wire.theme_result(0, rows)
+                prune_history(draft.cultivation_history)
                 draft.cultivation_history[token] = dict(system='equipment', command=command, response=[reply.hex()])
                 store._commit(draft)
                 return [reply]
@@ -76,6 +75,7 @@ def handle(service, mid, inner):
             draft.rare_items = [item for item in draft.rare_items if item.count]
             reply = wire.result(0, rows)
             packets = [*snapshot(draft), *wire.sync(collected(draft), draft.rare_cond_rewards), reply]
+            prune_history(draft.cultivation_history)
             draft.cultivation_history[token] = dict(system='equipment', command=command, response=[reply.hex()])
             store._commit(draft)
             mall._restore()

@@ -72,7 +72,9 @@ def _already_linked(core,row,newlevel):
 
 def _can_add(core,catalog,level):
     if level<catalog.min_level:raise IdentityRuleError('identity actor level')
+    staged={iid for iid,_ in catalog.levels}
     for row in core['identities']:
+        if row['identity_id'] not in staged:continue
         if row['identity_state']==2 and catalog.level_for_talents(row['identity_id'],_talents(row))<1:
             raise IdentityRuleError('existing identities must meet original medium-stage talent gate')
 

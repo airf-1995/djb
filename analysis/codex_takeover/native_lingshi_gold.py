@@ -221,7 +221,11 @@ def quote(role,progress,request,wall_now):
         if _expect(row)!=pending['expected']:raise ValueError('待确认灵势原状态已变化')
         keep=request['use_new']
         if type(keep) is not bool:raise ValueError('淬灵确认标志无效')
-        if keep:plan['equipment_updates']=[_update(row,pending['new'])]
+        if keep:
+            final=dict(pending['new'],refining=0)
+            plan['equipment_updates']=[_update(row,final)]
+        else:
+            plan['equipment_updates']=[_update(row,dict(row['lingshi'],refining=0))]
         out.pop('pending_refine')
         plan['response']=response(0x2079,result_body(row['container'],row['position'],keep,row['guid']))
         return plan
@@ -279,23 +283,35 @@ def quote(role,progress,request,wall_now):
         plan['response_after_grants']=dict(kind='lingshi_evolve',equipment_count=1,bonus_count=bonus)
     elif action=='refine_start':
         _idle(out);row=_owned(role,request['guid']);old=row['lingshi'];template=_template(row['template_id'])
-        if request.get('multi',False):raise ValueError('批量淬灵尚未核验，不扣材料')
-        if enum_quality(template['eQualityType'])!=4 or old['identified']!=1 or old['refining'] or len(old['entries'])!=5:raise ValueError('淬灵需要已鉴定绝品灵势')
-        configs=[r for r in tables()['LingshiRefineTable'] if r['eQualityType']==template['eQualityType'] and int(r['iRefineVal'])==old['refine']]
-        if len(configs)!=1:raise ValueError('当前淬灵阶段无原配置')
-        config=configs[0];maximum=int(config['iFullRefineVal'])
-        if not 0<=old['refine']<=maximum:raise ValueError('主属性淬灵阶段无效')
-        ext=copy.deepcopy(old);ext['refine']=min(maximum,old['refine']+draw(int(config['iStepRandomPoolId']),stream))
-        weights=[int(_entry(e['id'])['iRefineWeight']) for e in ext['entries']]
-        if any(w<0 for w in weights) or sum(weights)<=0:raise ValueError('原子词条淬灵权重无效')
-        selected=weighted_index(weights,stream.below(sum(weights)));step=int(config['iSubStep']);radius=int(config['iSubRefineRange'])
-        if step<=0 or radius<0 or radius%step:raise ValueError('原子词条淬灵区间无效')
-        delta=(stream.below(2*(radius//step)+1)-radius//step)*step
-        ext['entries'][selected]['refine']=max(0,min(maximum,ext['entries'][selected]['refine']+delta))
+        # multi=1 表示五次淬灵；预览在 pending_refine 中保存，装备上保留 refining=1 待确认。
+        # 旧档可能残留 refining=1 但无 pending_refine，不能因此永久锁死淬灵。
+        if enum_quality(template['eQualityType'])!=4 or old['identified']!=1 or len(old['entries'])!=5:raise ValueError('淬灵需要已鉴定绝品灵势')
+        multi=bool(request.get('multi',False));times=5 if multi else 1
+        ext=copy.deepcopy(old);ext['refining']=0
+        cost_map={}
+        for _ in range(times):
+            configs=[r for r in tables()['LingshiRefineTable'] if r['eQualityType']==template['eQualityType'] and int(r['iRefineVal'])==ext['refine']]
+            if len(configs)!=1:raise ValueError('当前淬灵阶段无原配置')
+            config=configs[0];maximum=int(config['iFullRefineVal'])
+            if not 0<=ext['refine']<=maximum:raise ValueError('主属性淬灵阶段无效')
+            step_gain=int(draw(int(config['iStepRandomPoolId']),stream))
+            step=int(config['iSubStep']);radius=int(config['iSubRefineRange'])
+            if step<=0 or radius<0 or radius%step:raise ValueError('原子词条淬灵区间无效')
+            if step_gain<=0:step_gain=step
+            ext['refine']=min(maximum,ext['refine']+step_gain)
+            weights=[int(_entry(e['id'])['iRefineWeight']) for e in ext['entries']]
+            if any(w<0 for w in weights) or sum(weights)<=0:raise ValueError('原子词条淬灵权重无效')
+            selected=weighted_index(weights,stream.below(sum(weights)))
+            # 离线正向进度：保证本次预览中选中词条进度可见增长，界面可明确标出该条属性。
+            delta=(stream.below(radius//step)+1)*step if radius>0 else step
+            ext['entries'][selected]['refine']=max(0,min(maximum,ext['entries'][selected]['refine']+delta))
+            cid=int(config['iCostItemId']);cost_map[cid]=cost_map.get(cid,0)+int(config['iCostItemCnt'])
         ext['lingli']=_power(role,row['template_id'],ext);validate_template_item(row['template_id'],ext)
-        out['pending_refine']=dict(guid=row['guid'],expected=_expect(row),new=ext,multi=False,policy=copy.deepcopy(POLICY))
-        plan['materials']=[dict(template_id=int(config['iCostItemId']),count=int(config['iCostItemCnt']))]
-        plan['response']=response(0x2077,notify_body(row['container'],row['position'],False,row['guid'],ext))
+        active_item=copy.deepcopy(old);active_item['refining']=1
+        plan['equipment_updates']=[_update(row,active_item)]
+        out['pending_refine']=dict(guid=row['guid'],expected=dict(_expect(row),lingshi=copy.deepcopy(active_item)),new=ext,multi=multi,policy=copy.deepcopy(POLICY))
+        plan['materials']=[dict(template_id=cid,count=cnt) for cid,cnt in sorted(cost_map.items())]
+        plan['response']=response(0x2077,notify_body(row['container'],row['position'],multi,row['guid'],dict(ext,refining=1)))
     else:raise ValueError('未恢复的灵势高级操作')
     return plan
 
@@ -304,7 +320,7 @@ def pending_notification(role,progress):
     if not pending:return []
     row=_owned(role,pending['guid'])
     if _expect(row)!=pending['expected']:raise ValueError('待确认灵势原状态已变化')
-    return [response(0x2077,notify_body(row['container'],row['position'],False,row['guid'],pending['new']))]
+    return [response(0x2077,notify_body(row['container'],row['position'],bool(pending.get('multi',False)),row['guid'],dict(pending['new'],refining=1)))]
 
 def evolve_response(sids,bonus_count=0,ret=0):
     from lingshi_protocol import forge_response

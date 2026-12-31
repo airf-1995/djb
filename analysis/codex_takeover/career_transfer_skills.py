@@ -110,13 +110,23 @@ def _prepare_combined(skills, source_career, target_career):
     ranks = {level: rank for rank, group, level in entrances().values() if group == target}
     if source not in levels or len(levels) != len(ranks) or set(levels.values()) != ranks.keys():
         raise ValueError('《怒梅·喋血》缺少对应等级的合击技能。')
-    learned = [entry for entry in skills['entries'] if entry[0] in levels]
-    if not learned:
-        return
-    if len(learned) != 1 or any(entry[0] in ranks.values() for entry in skills['entries']):
-        raise ValueError('师妹已有多份《怒梅·喋血》修炼进度，无法合并。')
-    entry, = learned
-    entry[0] = ranks[levels[entry[0]]]
+    # 离线角色可能已学会全部 14 个门派的合击组：源门派进度映射到目标门派，
+    # 与同 rank 的已有条目合并去重，避免触发“多份进度”或重复 rank 校验。
+    source_set = set(levels)
+    merged = {}
+    order = []
+    for entry in skills['entries']:
+        rk = entry[0]
+        if rk in source_set:
+            rk = ranks[levels[rk]]
+        if rk not in merged:
+            merged[rk] = [rk, entry[1], entry[2]]
+            order.append(rk)
+        else:
+            old = merged[rk]
+            old[1] = max(old[1], entry[1])
+            old[2] = max(old[2], entry[2])
+    skills['entries'] = [merged[rk] for rk in order]
     for page in skills['pages']:
         for child in page['children']:
             for slot, skill in enumerate(child['combine']):

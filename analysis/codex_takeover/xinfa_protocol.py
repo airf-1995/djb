@@ -9,6 +9,13 @@ from skill_protocol import request_body,response
 def decode_request(mid,inner,actor):
     if int.from_bytes(inner[16:24],'big')!=actor:raise ValueError('Xinfa actor mismatch')
     body=request_body(mid,inner)
+    if mid==0x456e:
+        # XINFA2_MSGID_DECOMPOSE_REQ (sender 0x4079310): count + up to 20 new_bag indices (bagIndex).
+        if len(body)<8:raise ValueError('short Xinfa2 decompose request')
+        count,=struct.unpack_from('>i',body,0)
+        if not 1<=count<=20 or len(body)!=4+4*count:raise ValueError('Xinfa2 decompose count/size')
+        positions=list(struct.unpack_from('>'+str(count)+'i',body,4))
+        return dict(mid=mid,positions=positions)
     if mid==0x4576:
         if len(body)<5:raise ValueError('short Xinfa Ningxin selection')
         pos,count=struct.unpack_from('>iB',body)
@@ -36,7 +43,9 @@ def decode_request(mid,inner,actor):
              0x4578:('>i',('group_id',)),0x457e:('>ii',('item_id','count')),
              0x4580:('>iii',('slot','mode','expected_growth')),0x4582:('>i',('reserve',)),
              0x457a:('>HBH',('position','slot','source_position')),
-             0x45a5:('>HB',('position','attribute')),0x45af:('>HBB',('position','slot','source')),
+             0x457c:('>iB',('position','locked')),
+             0x45a5:('>HB',('position','attribute')),0x4556:('>HB',('position','attribute')),
+             0x45af:('>HBB',('position','slot','source')),
              0x45b1:('>BB',('slot','source')),0x45b5:('>H',('position',))}
     if mid not in formats:raise ValueError('Unsupported Xinfa request codec')
     fmt,fields=formats[mid]
@@ -181,7 +190,7 @@ def bag_update(position,row,update_type=0):
 def place_response(position,slot,source,error=0):return response(0x45b0,struct.pack('>iHBB',error,position,slot,source))
 def take_response(slot,source,error=0):return response(0x45b2,struct.pack('>iBB',error,slot,source))
 def simple_response(mid,error=0):
-    if mid not in (0x459e,0x45a2,0x45a6):raise ValueError('Xinfa simple reply')
+    if mid not in (0x459e,0x45a2,0x45a6,0x4557,0x456f,0x457d):raise ValueError('Xinfa simple reply')
     return response(mid,struct.pack('>i',error))
 
 def exchange_response(position,value,error=0):return response(0x45a0,struct.pack('>iHi',error,position,value))

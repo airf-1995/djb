@@ -141,7 +141,8 @@ def quote(role,progress,request,wall_now):
         row=dict(id=catalog.integer(definition,'m_nXinfa2ID'),source_id=old['id'],source_position=position,
                  cw_ids=[source_id],cw_efficiency=[efficiency],cw_quality_group=cg,
                  nx_quality_group=ng,nx_qualities=[quality],nx_attrs=[attribute_id],nx_candidates=[selected],
-                 direct_select=0,cycle=initial_cycle,bitmap=[0]*(max(options)+1),locked=int(scroll.get('m_bAutoLock')=='TRUE'),
+                 # 离线规则：衍心（含无象衍心开出的衍心卷）产出的洞见默认非绑定/未锁定，可直接分解。
+                 direct_select=0,cycle=initial_cycle,bitmap=[0]*(max(options)+1),locked=0,
                  instance_uid=str(uid),local_roll_policy=policy)
         target=len(destination);destination[str(target)]=row;created.append((target,row))
         if milestone:

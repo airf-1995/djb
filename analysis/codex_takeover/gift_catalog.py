@@ -396,6 +396,8 @@ def load_catalog(path=None):
                     binding=1, cooldown_ms=0, script=script, grants=grants,
                 )
                 doc['unsupported'].pop(str(key), None)
+        from gift_attr_food_mobao_rules import apply_rules as apply_attr_food_mobao_rules
+        apply_attr_food_mobao_rules(doc)
         if fingerprint is not None:
             _save_gift_cache(fingerprint, doc)
     return doc

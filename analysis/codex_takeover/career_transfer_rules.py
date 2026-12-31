@@ -73,7 +73,7 @@ def remap_bound_equipment(items, source_career, target_career, *, origin_by_guid
     return result
 
 
-def prepare_equipment_wardrobe_and_longzhu(state, source_career, target_career, fashion_definitions, *, returning=None):
+def prepare_equipment_wardrobe_and_longzhu(state, source_career, target_career, fashion_definitions, *, returning=None, allow_collisions=False):
     """Build the proposal and its reversible equipment and wardrobe identity map."""
     from native_longzhu import normalize
 
@@ -89,32 +89,70 @@ def prepare_equipment_wardrobe_and_longzhu(state, source_career, target_career, 
                          if old.template_id != new.template_id}
     fashion_origins = {}
 
-    def map_fashion(fid):
+    def map_fashion_target(fid):
         target = previous_fashion.get(fid)
         if target is None:
-            target = mapped_id('fashion', fid, source_career, target_career)
-        if target in fashion_origins and fashion_origins[target] != fid:
-            raise ValueError('多个外观或染色记录映射到同一目标，不能丢弃已有记录')
-        fashion_origins[target] = fid
+            if allow_collisions:
+                try:
+                    target = mapped_id('fashion', fid, source_career, target_career)
+                except ValueError:
+                    target = fid
+            else:
+                target = mapped_id('fashion', fid, source_career, target_career)
+        if allow_collisions and target != fid and target not in fashion_definitions:
+            target = fid
         return target
 
-    for field in ('fashion_owned', 'fashion_dyes'):
-        previous = getattr(result, field)
-        mapped = {}
-        for fid, value in previous.items():
-            target = map_fashion(fid)
-            if target != fid and target not in fashion_definitions:
-                raise ValueError('目标门派衣柜缺少原外观定义')
-            mapped[target] = value
-        setattr(result, field, mapped)
-    for index, encoded in result.fashion_sets.items():
-        wire = bytes.fromhex(encoded)
-        ids = decode_set_wire(wire)['fashion_ids']
-        mapped = tuple(map_fashion(fid) if fid else 0 for fid in ids)
-        for slot, (old, new) in enumerate(zip(ids, mapped, strict=True)):
-            if new != old and (new not in fashion_definitions or slot not in (fashion_definitions[new]['allowed_set_slots'] or ())):
-                raise ValueError(f'搭配 {index} 的转职外观 {new} 与原时装栏位不符')
-        result.fashion_sets[index] = (struct.pack('>35i', *mapped) + wire[140:]).hex()
+    if allow_collisions:
+        for field in ('fashion_owned', 'fashion_dyes'):
+            previous = getattr(result, field)
+            mapped = {}
+            for fid, value in previous.items():
+                target = map_fashion_target(fid)
+                if target in mapped:
+                    continue
+                mapped[target] = value
+                fashion_origins.setdefault(target, fid)
+            setattr(result, field, mapped)
+        for index, encoded in result.fashion_sets.items():
+            wire = bytes.fromhex(encoded)
+            ids = decode_set_wire(wire)['fashion_ids']
+            mapped = []
+            for slot, old in enumerate(ids):
+                if not old:
+                    mapped.append(0)
+                    continue
+                target = map_fashion_target(old)
+                if target != old and (target not in fashion_definitions
+                                      or slot not in (fashion_definitions[target]['allowed_set_slots'] or ())):
+                    target = old
+                mapped.append(target)
+            result.fashion_sets[index] = (struct.pack('>35i', *mapped) + wire[140:]).hex()
+    else:
+        def map_fashion(fid):
+            target = map_fashion_target(fid)
+            if target in fashion_origins and fashion_origins[target] != fid:
+                raise ValueError('多个外观或染色记录映射到同一目标，不能丢弃已有记录')
+            fashion_origins[target] = fid
+            return target
+
+        for field in ('fashion_owned', 'fashion_dyes'):
+            previous = getattr(result, field)
+            mapped = {}
+            for fid, value in previous.items():
+                target = map_fashion(fid)
+                if target != fid and target not in fashion_definitions:
+                    raise ValueError('目标门派衣柜缺少原外观定义')
+                mapped[target] = value
+            setattr(result, field, mapped)
+        for index, encoded in result.fashion_sets.items():
+            wire = bytes.fromhex(encoded)
+            ids = decode_set_wire(wire)['fashion_ids']
+            mapped = tuple(map_fashion(fid) if fid else 0 for fid in ids)
+            for slot, (old, new) in enumerate(zip(ids, mapped, strict=True)):
+                if new != old and (new not in fashion_definitions or slot not in (fashion_definitions[new]['allowed_set_slots'] or ())):
+                    raise ValueError(f'搭配 {index} 的转职外观 {new} 与原时装栏位不符')
+            result.fashion_sets[index] = (struct.pack('>35i', *mapped) + wire[140:]).hex()
     if result.cultivation['longzhu']:
         progress = normalize(result.cultivation['longzhu'], source_career)
         for slot in progress['slots']:

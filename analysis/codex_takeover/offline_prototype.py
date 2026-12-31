@@ -629,6 +629,59 @@ def _run_session(candidate, supervisor_pid, native_server, native_selection, fri
             if native_selection:record['native_autoselect']=native_selection
             if lite_compat:
                 active_hook = wegame_1223_hook(actual_exe_sha) + '\n' + connect_hook(local_server.port)
+                if actual_exe_sha == WEGAME_20261229_EXE:
+                    from fix13_client_hooks import build_hook as fix13_hook
+                    active_hook += '\n' + fix13_hook(actual_exe_sha)
+                dump_flag = HERE / 'dump_std.flag'
+                if dump_flag.is_file():
+                    dump_meta = json.loads((HERE / 'wegame_1229_patches.json').read_text(encoding='utf-8'))
+                    checks = [{'rva': p['va'] - 0x400000, 'exp': p['expected_hex'], 'rep': p['replacement_hex']}
+                              for p in dump_meta['patches'][:12]]
+                    active_hook += '\n(() => {\n' + r'''
+const DUMP_CHECKS = __CHECKS__;
+const DUMP_OUT = __OUT__;
+function dumpHex(p, n) {
+  const u = new Uint8Array(p.readByteArray(n));
+  let s = ''; for (const b of u) s += b.toString(16).padStart(2, '0');
+  return s;
+}
+function writeSection(base, rva, size, name) {
+  const f = new File(DUMP_OUT + '/' + name, 'wb');
+  const CH = 4 * 1024 * 1024;
+  for (let off = 0; off < size; off += CH) {
+    const n = Math.min(CH, size - off);
+    f.write(base.add(rva + off).readByteArray(n));
+  }
+  f.close();
+}
+let dumpTries = 0;
+function tryDumpStd() {
+  const base = Process.getModuleByName('WuXia_Client_dx12.exe').base;
+  let ok = 0;
+  try {
+    for (const c of DUMP_CHECKS) {
+      const h = dumpHex(base.add(c.rva), c.exp.length / 2);
+      if (h === c.exp || h === c.rep) ok++;
+    }
+  } catch (e) {}
+  if (ok >= 8) {
+    try {
+      writeSection(base, 0x1000, 0x4d0f346, 'client_1229_text0.bin');
+      writeSection(base, 0x902f000, 0x4b5b0, 'client_1229_text7.bin');
+      const meta = new File(DUMP_OUT + '/client_1229_dump_meta.json', 'wb');
+      meta.write(JSON.stringify({module_base: base.toString(), ok, text0: {rva: 0x1000, size: 0x4d0f346}, text7: {rva: 0x902f000, size: 0x4b5b0}}));
+      meta.close();
+      send({kind: 'std_dump_done', ok});
+    } catch (e) {
+      send({kind: 'std_dump_failed', error: String(e)});
+    }
+    return;
+  }
+  if (++dumpTries < 120) setTimeout(tryDumpStd, 1000);
+  else send({kind: 'std_dump_failed', error: 'decrypt timeout', ok});
+}
+setTimeout(tryDumpStd, 2000);
+})();'''.replace('__CHECKS__', json.dumps(checks)).replace('__OUT__', json.dumps(str(HERE.parent / 'work_tmp'))) + '\n'
             else:
                 active_hook = raw_capacity_hook()+'\n'+connect_hook(local_server.port)+'\n'+terrain_hook()
                 active_hook+='\n'+charm_image_hook(image_server.port)
@@ -745,6 +798,18 @@ setTimeout(installOwnedNpcTalkRepair,1000);
                 hook_ready.set()
             elif data.get('payload', {}).get('kind') == 'raw_capacity_repair_ready':
                 raw_capacity_ready.set()
+            elif data.get('payload', {}).get('kind') == 'fix13_slot_max_patched':
+                try:
+                    p = data['payload']
+                    bases = p.get('basesPct') or []
+                    effs = p.get('effInts') or []
+                    if len(bases) == 5 and all(isinstance(v, int) for v in bases) and bases[0] == 100 and all(-1 <= v < 100 for v in effs):
+                        target = HERE / 'static' / 'xinfa' / 'slot_base_overrides.json'
+                        tmp = target.with_suffix('.json.tmp')
+                        tmp.write_text(json.dumps({'bases': bases, 'source': 'client_0xd16830', 'maxs': p.get('maxsAfter')}, ensure_ascii=False), encoding='utf-8')
+                        tmp.replace(target)
+                except Exception:
+                    pass
 
         print('Offline prototype started. Stop with stop_offline_prototype.cmd. Session: ' + str(record_path), flush=True)
         waiting_for_client = local_server is not None

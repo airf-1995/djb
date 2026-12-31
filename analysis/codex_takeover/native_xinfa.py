@@ -11,9 +11,8 @@ def initial(actor,progress):
     selected=view.get('training_position')
     if selected is not None and str(selected) in view.get('bag',{}):
         packets.append(training_response(selected))
-    if os.environ.get('TD_FAST_MOVEMENT')=='1':
-        from xinfa_slot_growth import info_response as slot_info_response
-        packets.append(slot_info_response(view))
+    from xinfa_slot_growth import info_response as slot_info_response
+    packets.append(slot_info_response(view))
     return packets
 
 def _pages(role,state):
@@ -34,6 +33,12 @@ def quote(role,progress,request,wall_now):
     if request.get('mid')==0x4578:
         from xinfa_milestones import quote as milestone_quote
         return milestone_quote(role,progress,request,wall_now)
+    if request.get('mid')==0x456e:
+        from xinfa_decompose import quote as decompose_quote
+        return decompose_quote(role,progress,request,wall_now)
+    if request.get('mid')==0x457c:
+        from xinfa_decompose import quote_lock
+        return quote_lock(role,progress,request,wall_now)
     if request.get('mid')==0x456c:
         from native_system_chat import build_system_chat
         from xinfa_tengxin import quote as tengxin_quote
@@ -57,7 +62,7 @@ def quote(role,progress,request,wall_now):
     if request.get('mid') in (0x4580,0x4582):
         from xinfa_slot_growth import quote as slot_growth_quote
         return slot_growth_quote(role,progress,request,wall_now)
-    if request.get('mid')==0x45a5:
+    if request.get('mid') in (0x45a5,0x4556):
         from xinfa_potential import quote as potential_quote
         return potential_quote(role,progress,request,wall_now)
     if request.get('mid')==0x459b:
@@ -130,6 +135,9 @@ def quote(role,progress,request,wall_now):
         else:
             if str(slot) not in attached:raise ValueError('心法槽位为空')
             del attached[str(slot)];reply=take_response(slot,source)
+        from xinfa_slot_growth import info_response as slot_info_response
+        notifications.append(info(new))
+        notifications.append(slot_info_response(new))
     elif mid in (0x459d,0x45a1):
         pos=request['position'];row=bag.get(str(pos))
         if row is None:raise ValueError('该位置没有已学习心法')

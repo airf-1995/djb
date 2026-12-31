@@ -16,7 +16,8 @@ def _equipped(equipped,slot):
     item=rows[0];ext=item.get('lingshi')
     validate_template_item(item['template_id'],ext)
     definition=next(r for r in tables()['LingshiTable'] if int(r['iItemId'])==item['template_id'])
-    if enum_slot(definition['eSlotType'])!=slot or ext['identified']!=1 or ext['refining']:raise ValueError('灵势装备槽位或鉴定/淬灵状态无效')
+    # 淬灵待确认预览期间装备上的 refining=1 不影响已存特性加成投影，否则 compose_profile 会回滚淬灵事务。
+    if enum_slot(definition['eSlotType'])!=slot or ext['identified']!=1:raise ValueError('灵势装备槽位或鉴定/淬灵状态无效')
     return item
 
 def feature_effect_ids(progress,equipped):

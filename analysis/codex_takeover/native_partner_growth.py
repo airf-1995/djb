@@ -132,7 +132,7 @@ def attribute_sources(state):
         row = catalog.advancement_rows()[int(base['levelupcfg']), progression['adv_level'], progression['adv_progress']]
         ratio = params['nFightAttrTransRatio'] if partner_id == state['battle_array'][0] else (
             params['nAssistAttrTransRatio'] if partner_id in state['battle_array'][1:] else params['nBaseAttrTrans'])
-        scale = Decimal(ratio) * progression['level'] / 100
+        scale = Decimal(ratio)
         primary, fight = [Decimal(0)] * 6, [Decimal(0)] * 169
         for name, value in row.items():
             if not name.startswith('actor_') or not Decimal(value):
@@ -145,7 +145,7 @@ def attribute_sources(state):
                 index = int(definition['Id']) - 1
                 fight[index] += amount / wire_precision(index, definition['m_fPrecision'])
         sources.append(dict(source_key='partner_' + key, primary=primary, fight=fight,
-                            explicit_rating=Decimal(row['actor_gongli']) * scale))
+                            explicit_rating=Decimal(row['actor_total_display_gongli']) * scale))
     from additional_attributes import normalize
     for item in state['equipment']:
         master_id = int(catalog.equipment()[item['template_id']].get('nMasterEquipAddId', '0'))

@@ -90,7 +90,8 @@ def quote(role,progress,request,wall_now):
     ranks[axis]+=1;row['primary_levels']=ranks;row['primary_exp']=exp
     row['peiyang_value']=pool-target
     return dict(progress=new,costs={},materials=[],grants=[],skills=[],
-                notifications=[bag_update(position,row,0)],response=simple_response(0x45a6),
+                notifications=[bag_update(position,row,0)],
+                response=simple_response(0x4557 if request.get('mid')==0x4556 else 0x45a6),
                 effects=catalog.effect_ids(new))
 
 

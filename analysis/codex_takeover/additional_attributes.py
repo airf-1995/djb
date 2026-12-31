@@ -236,6 +236,69 @@ def normalize(row_or_id,*,scale=1,source_kind='additional'):
                              dict(key=source_key,kind='explicit_rating_adjustment',signed=True),
                              dict(key=source_key,kind='explicit_pve_rating_adjustment',signed=True)])
 
+def normalize_additional_bundle(attr_ids,node_attributes=None,*,scale=1,source_key='xinfa2_base'):
+    """Sum raw additional-row and node fields first, then convert to wire once.
+
+    Native tooltip/panel aggregation accumulates stEquipAdditionalProperty float
+    fields before dividing by cache precision. Converting each row separately
+    truncates every row (e.g. 0.0562->56, 0.1086->108) and loses tenths of a percent.
+    """
+    ids=[int(a) for a in (attr_ids or ()) if a]
+    factor=f32(float(scale))
+    if not math.isfinite(factor) or not 0<=factor<=100:raise ValueError('Invalid additional bundle scale')
+    fields={m['name']:0.0 for m in metadata()};defs=definitions()
+    ar=rows()
+    for aid in ids:
+        row=ar.get(aid)
+        if row is None:raise ValueError('Unknown additional row in bundle')
+        raw=bytes.fromhex(row['raw'])
+        if len(raw)!=0x210 or struct.unpack_from('<i',raw)[0]!=row['id']:raise ValueError('Additional row shape/ID mismatch')
+        for m in metadata():
+            off=m['offset']
+            if not (0x2c<=off<0x170):continue
+            v=struct.unpack_from('<i' if m['type']=='i32' else '<f',raw,off)[0]
+            if m['type']=='f32' and not math.isfinite(v):raise ValueError('Nonfinite additional float')
+            fields[m['name']]+=float(v)
+    node_sum={};unknown=[]
+    for key,value in (node_attributes or {}).items():
+        if key in NODE_CONFIGURATION or key.endswith('Name') or key.startswith('m_fXinFaAssis') or not key.startswith(('m_n','m_f')):continue
+        try:num=float(value)
+        except (TypeError,ValueError,InvalidOperation):continue
+        if not math.isfinite(num):raise ValueError('Nonfinite node attribute in bundle')
+        if key=='m_nGongli':fields['nGongli']+=num;continue
+        if key=='m_nJianxin':fields['nJianxin']+=num;continue
+        if key in NODE_PRIMARY:
+            idx=NODE_PRIMARY.index(key);fields[PRIMARY_FIELDS[idx]]+=num;continue
+        enum_suffix=NODE_MAPPING.get(key)
+        if enum_suffix is None:
+            if num:unknown.append(dict(field=key,scaled=num,reason='No established original packet definition mapping'))
+            continue
+        node_sum[enum_suffix]=node_sum.get(enum_suffix,0.0)+num
+    primary=[int(f32(f32(fields[n])*factor)) for n in PRIMARY_FIELDS]
+    fight=[0]*169
+    enum_raw={}
+    for name,enums in MAPPING.items():
+        val=fields.get(name,0.0)
+        if not val:continue
+        for suffix in enums:enum_raw[suffix]=enum_raw.get(suffix,0.0)+val
+    for suffix,val in node_sum.items():
+        if val:enum_raw[suffix]=enum_raw.get(suffix,0.0)+val
+    for suffix,val in enum_raw.items():
+        if not val:continue
+        enum='E_RES_ATTR_'+suffix
+        definition=defs.get(enum)
+        if definition is None:raise ValueError('Missing original attribute definition '+enum)
+        index=int(definition['Id'])-1
+        precision=float(wire_precision(index,definition['m_fPrecision']))
+        if not 0<=index<169 or precision<=0:raise ValueError('Invalid original attribute definition')
+        converted=f32(f32(float(val)*factor)*f32(1/precision))
+        fight[index]+=int(converted)
+    rating=int(f32(f32(fields['nGongli'])*factor));pve_rating=int(f32(f32(fields['nJianxin'])*factor))
+    return dict(row_id=ids[0] if ids else None,source_key=source_key,primary=primary,fight=fight,
+                explicit_rating=rating,explicit_pve_rating=pve_rating,fields=fields,
+                unresolved_nonzero=unknown,scale=factor,row_ids=ids,policy='bundle_raw_float_sum_then_convert_once')
+
+
 @lru_cache(maxsize=1)
 def level_rows():return json.loads((HERE/'static/attr_level_rows.json').read_text(encoding='utf-8'))
 

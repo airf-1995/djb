@@ -346,7 +346,7 @@ class Gifts:
         weighted=row is not None and row.get('mode') in WEIGHTED_MODES
         cached=row is not None and row.get('mode')in('native_cached_random','offline_original_reward_program')
         nonrepeat=row is not None and row.get('mode')in ('native_nonrepeat_fashion','native_nonrepeat_reward')
-        state_reward=row is not None and any(key in row for key in ('head_print','avatar_frame','card_background','head_image','wallpaper','child_skill','medal','photo_weather','footprint','bliss_flower','timed_appearance','hair_palette','villa_template','villa_furniture','tie_dye_pattern','rare_collection_theme','rare_background','rare_unlock_options','sumeru_gift','charm_unlock','achievement_item','effigy','story_quick','quick_events','identity_exp_amount','consumable_buffs','offline_activity_stat','context_use','social_item_skill'))
+        state_reward=row is not None and any(key in row for key in ('head_print','avatar_frame','card_background','head_image','wallpaper','child_skill','medal','photo_weather','footprint','bliss_flower','timed_appearance','hair_palette','villa_template','villa_furniture','tie_dye_pattern','rare_collection_theme','rare_background','rare_unlock_options','sumeru_gift','charm_unlock','achievement_item','effigy','story_quick','quick_events','identity_exp_amount','consumable_buffs','offline_activity_stat','context_use','social_item_skill','permanent_primary'))
         local_control=row is not None and row.get('mode')==gift_local_control_rules.MODE
         supports_batch=is_select or simple or weighted or nonrepeat or progressive or local_control or (cached and row.get('cached_batch'))
         batch=request['batch'] or 1
@@ -715,6 +715,10 @@ class Gifts:
                         if self.consumable_buffs is None:raise PurchaseError('消耗品效果服务未就绪，道具未消耗。')
                         self.consumable_buffs.apply(proposed,row)
                         consumable_plan=True
+                    if 'permanent_primary' in row:
+                        from gift_attr_food_mobao_rules import apply_perm
+                        apply_perm(proposed,row,batch)
+                        if self.consumable_buffs is not None:consumable_plan=True
                     if 'social_item_skill'in row:
                         if self.region_context is None or self.region_context.social_item_effects is None:
                             raise PurchaseError('道具技能效果服务未就绪，道具未消耗。')
@@ -824,7 +828,7 @@ class Gifts:
                 from native_system_chat import build_system_chat
                 return [build_system_chat('你已获得本礼包的全部奖励，礼包未消耗。',server_time=int(store.wall_clock())),
                     build_result(request['action'],-120008,source.template_id,request['callback'])]
-            if 'item_skill'in row or 'consumable_buffs'in row or any(key in row for key in ('avatar_frame','card_background','head_image','wallpaper','child_skill','medal','photo_weather','footprint','bliss_flower','timed_appearance','hair_palette','villa_template','villa_furniture','tie_dye_pattern','effigy')):
+            if 'item_skill'in row or 'consumable_buffs'in row or 'permanent_primary' in row or any(key in row for key in ('avatar_frame','card_background','head_image','wallpaper','child_skill','medal','photo_weather','footprint','bliss_flower','timed_appearance','hair_palette','villa_template','villa_furniture','tie_dye_pattern','effigy')):
                 from native_system_chat import build_system_chat
                 return [build_system_chat(str(error),server_time=int(store.wall_clock())),
                         build_result(request['action'],-120008,source.template_id,request['callback'])]

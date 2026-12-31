@@ -970,6 +970,30 @@ def _perform_action(action, payload, embedded_gm):
         msg = _submit_gm_command(embedded_gm, {'action': 'max_identity_exp'}, payload.get('actor_id'))
         return {'message': msg}
 
+    if action == 'quick_max_shenbing':
+        msg = _submit_gm_command(embedded_gm, {'action': 'max_shenbing'}, payload.get('actor_id'))
+        return {'message': msg}
+
+    if action == 'quick_max_child_skills':
+        msg = _submit_gm_command(embedded_gm, {'action': 'max_child_skills'}, payload.get('actor_id'))
+        return {'message': msg}
+
+    if action == 'quick_max_fashion_collect':
+        msg = _submit_gm_command(embedded_gm, {'action': 'max_fashion_collect'}, payload.get('actor_id'))
+        return {'message': msg}
+
+    if action == 'quick_max_xinfa_yanxi':
+        msg = _submit_gm_command(embedded_gm, {'action': 'max_xinfa_yanxi'}, payload.get('actor_id'))
+        return {'message': msg}
+
+    if action == 'quick_complete_main_story':
+        msg = _submit_gm_command(embedded_gm, {'action': 'complete_main_story'}, payload.get('actor_id'))
+        return {'message': msg}
+
+    if action == 'quick_complete_child_growth':
+        msg = _submit_gm_command(embedded_gm, {'action': 'complete_child_growth'}, payload.get('actor_id'))
+        return {'message': msg}
+
     if action == 'quick_leave_dungeon':
         msg = _submit_gm_command(embedded_gm, {'action': 'dungeon_control', 'operation': 'force_leave'}, payload.get('actor_id'))
         return {'message': msg}

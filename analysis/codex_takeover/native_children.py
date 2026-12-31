@@ -80,33 +80,19 @@ class NativeChildren:
                 self._current_save()
                 if token in store.state.receipts:
                     return [*self.mall.snapshot_packets(), self.initial(), child_protocol.build_adopt(0)]
-                if self.world is not None and not any(
-                        (self.world.map_id, point['instance_id'], point['template_id']) == (10012, 5213, child_adoption.NPC_TEMPLATE)
-                        and self.world.interaction_point(actor) is not None for actor, point in self.world.by_actor.items()):
-                    raise PurchaseError('请到教养嬷嬷身边领养师妹。')
                 if not self._name_available(command['name']):
                     raise PurchaseError('师妹名称不可用。')
-                slot = child_adoption.next_slot(store.state.children, self.role['level'])
+                proposed = copy.deepcopy(store.state)
+                proposed.children['unlocked'] = max(int(proposed.children.get('unlocked', 3)), 3)
+                slot = child_adoption.next_slot(proposed.children, self.role['level'])
                 if len(store.state.receipts) >= MAX_RECEIPTS:
                     raise PurchaseError('师妹领养记录已满。')
                 now = int(store.wall_clock())
                 rid = randbelow(2**63 - 1) + 1
-                while any(row['rid'] == rid for row in store.state.children['children']):
+                while any(row['rid'] == rid for row in proposed.children['children']):
                     rid = randbelow(2**63 - 1) + 1
                 child = child_adoption.new_child(command, slot=slot, rid=rid, now=now, career=self.role['career'])
-                proposed = copy.deepcopy(store.state)
                 cfg = child_common()
-                # 离线约定：前两位免费；第三位优先使用领养凭证，否则支付原表绑点。
-                if slot == 3:
-                    item_id, count = int(cfg['iAdoptItemId']), int(cfg['iAdoptItemCount'])
-                    available = sum(item.count for item in store._exchange_candidates(proposed, item_id))
-                    if available >= count:
-                        store._consume_exchange_items(proposed, item_id, count)
-                    else:
-                        cost = int(cfg['iAdoptMoneyCost'])
-                        if proposed.wallets.get('bound_points', 0) < cost:
-                            raise PurchaseError(f'第三位师妹需要领养凭证{count}个或{cost}绑点。')
-                        proposed.wallets['bound_points'] -= cost
                 proposed.children['children'].append(child)
                 child['flavor'] = child_care.new_flavor(now)
                 proposed.children.setdefault('care_updated', {})[str(rid)] = child_care.daily_boundary(now)

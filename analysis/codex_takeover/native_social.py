@@ -1067,7 +1067,7 @@ class NativeSocial:
                 family[field] += amount
             member['resource_money'], member['resource_jade'] = resources.member_totals(book, key, week)
             member['contribution'] = total
-            self.emit('family_resources_submitted', actor=self.actor, family=guild, kind=kind, resources=credited,
+            self.emit('family_resources_submitted', actor=self.actor, family=guild, resources=credited,
                       personal_items=personal_items)
             return packets, family, total
 

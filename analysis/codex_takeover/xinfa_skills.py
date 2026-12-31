@@ -17,10 +17,10 @@ def cost_rows():
     return {r['id']:r for r in json.loads(path.read_text('utf-8'))}
 
 def equipped_skills(progress):
-    """Actual learned IDs exposed by the equipped main heart, without guessing."""
+    """Learned skills exposed by equipped hearts: main old heart skills plus all equipped V2 Chengwu skills."""
     page=str(progress.get('page',0));oldpos=progress.get('pages',{}).get(page,{}).get('0')
-    modern=progress.get('pages_new',{}).get(page,{}).get('0')
-    if oldpos is not None and modern is not None:raise ValueError('主心法槽来源冲突')
+    modern_attached=progress.get('pages_new',{}).get(page,{})
+    if oldpos is not None and '0' in modern_attached:raise ValueError('主心法槽来源冲突')
     if oldpos is not None:
         row=progress.get('bag',{}).get(str(oldpos))
         if row is None:raise ValueError('主心法未收藏')
@@ -29,15 +29,17 @@ def equipped_skills(progress):
             if sid not in known:raise ValueError('主心法技能身份缺失')
             result.append(sid)
         return result
-    if modern is not None:
-        row=progress.get('new_bag',{}).get(str(modern))
-        if row is None:raise ValueError('主新心法不存在')
-        result=[]
-        for sid,level in zip(row.get('cw_ids',[]),row.get('cw_efficiency',[])):
-            if not sid:continue
-            found=[r for r in rows('XinFa2ChengwuSkillMapTable') if integer(r,'m_nSrcXinfaID')==sid and integer(r,'m_nEfficiencyLevel')==level]
-            if len(found)!=1:raise ValueError('承武技能映射未核验')
-            result.append(integer(found[0],'m_nSkillID'))
+    if modern_attached:
+        nb=progress.get('new_bag',{});result=[];seen=set()
+        for skey in sorted(modern_attached.keys(),key=lambda x:int(x)):
+            row=nb.get(str(modern_attached[skey]))
+            if row is None:raise ValueError('已装用的新心法背包项缺失')
+            for sid,level in zip(row.get('cw_ids',[]),row.get('cw_efficiency',[])):
+                if not sid:continue
+                found=[r for r in rows('XinFa2ChengwuSkillMapTable') if integer(r,'m_nSrcXinfaID')==sid and integer(r,'m_nEfficiencyLevel')==level]
+                if len(found)!=1:raise ValueError('承武技能映射未核验')
+                msid=integer(found[0],'m_nSkillID')
+                if msid not in seen:seen.add(msid);result.append(msid)
         return result
     return []
 def quote(role,progress,request,wall_now):

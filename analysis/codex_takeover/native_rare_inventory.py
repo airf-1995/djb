@@ -3,7 +3,7 @@ from copy import deepcopy
 from dataclasses import replace
 from hashlib import sha256
 
-from cultivation_state import MAX_HISTORY
+from cultivation_state import MAX_HISTORY, prune_history
 from equipment_protocol import decode_sort
 from native_inventory_transfer import MoveRejected, compatible_stacks, move_stack
 from native_items import build_result, decode_batch_transfer, decode_transfer
@@ -83,8 +83,6 @@ def handle(service, mid, inner):
                 if previous['system'] != 'equipment' or previous['command'] != command:
                     raise PurchaseError('奇珍背包操作回执冲突')
                 return [*snapshot(store.state), *map(bytes.fromhex, previous['response'])]
-            if len(store.state.cultivation_history) >= MAX_HISTORY:
-                raise PurchaseError('奇珍背包操作回执已满')
             proposed = deepcopy(store.state)
             inventory = {(CONTAINER, item.position): item for item in proposed.rare_items}
             if action == 5:
@@ -115,6 +113,7 @@ def handle(service, mid, inner):
                                                   amount, limits, allocate)
             proposed.rare_items = [inventory[key] for key in sorted(inventory)]
             reply = build_result(action, 0, source_id, request['callback'])
+            prune_history(proposed.cultivation_history)
             proposed.cultivation_history[token] = dict(system='equipment', command=command,
                                                        response=[reply.hex()])
             packets = [*snapshot(proposed), reply]

@@ -160,6 +160,17 @@ def validate_progress(progress):
     from native_affix import validate_saved as validate_affix
     validate_affix(progress['affix'])
 
+def prune_history(history, *, reserve=1, target=None):
+    """Evict oldest insertion-ordered receipts to keep bounded replay capacity."""
+    limit = MAX_HISTORY - 256 if target is None else min(target, MAX_HISTORY - reserve)
+    limit = max(0, limit)
+    removed = 0
+    while len(history) > limit:
+        oldest = next(iter(history))
+        del history[oldest]
+        removed += 1
+    return removed
+
 def validate_history(history):
     if type(history) is not dict or len(history)>MAX_HISTORY:raise ValueError('Cultivation history capacity exceeded')
     for key,row in history.items():

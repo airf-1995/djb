@@ -103,8 +103,9 @@ def project(request,inner,actor,profile):
     if not learned(profile):raise ValueError('Original special-jump selector learning required')
     from native_common_skills import material
     verify(material()['rows'][ROOT])
-    if(int.from_bytes(inner[16:24],'big')!=actor or result['sequence_id']!=0 or result['target_type']!=3
-       or result['target_raw']or result['interact_positions']or not math.isfinite(result['caster_direction'])):
+    if(int.from_bytes(inner[16:24],'big')!=actor or result['sequence_id']!=0
+       or not ((result['target_type']==3 and not result['target_raw']) or (result['target_type']==0 and result['target_raw'] in ('33','34','39')))
+       or result['interact_positions']or not math.isfinite(result['caster_direction'])):
         raise ValueError('Unproved self special-jump selector request')
     observed=result['selected_target_id']
     if type(observed)is not int or not 0<=observed<2**64:raise ValueError('Invalid selector UI metadata')
@@ -118,7 +119,7 @@ def project_alternate(request,inner,actor,profile):
     children=ALTERNATE_STAGES if skill==ALTERNATE else ()
     if (not allowed or int.from_bytes(inner[16:24],'big')!=actor
         or result['sequence_id'] not in (0,skill,*children)
-        or result['target_type']!=0 or result['target_raw'] not in ('33','34')
+        or result['target_type']!=0 or result['target_raw'] not in ('33','34','39')
         or result['interact_positions'] or not math.isfinite(result['caster_direction'])):
         raise ValueError('Unproved alternate Qinggong self request')
     result.update(observed_selected_target_id=result['selected_target_id'],selected_target_id=0,

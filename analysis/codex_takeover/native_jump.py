@@ -24,6 +24,6 @@ def jump_rows():
 
 def validate_jump(request,inner,actor):
     if int.from_bytes(inner[16:24],'big')!=actor:raise ValueError('jump belongs to another actor')
-    if request['sequence_id']!=0 or request['target_type']!=0 or request['target_raw'] not in ('33','34') or request['selected_target_id'] or request['interact_positions']:
+    if request['sequence_id']!=0 or request['target_type']!=0 or request['target_raw'] not in ('33','34','39') or request['selected_target_id'] or request['interact_positions']:
         raise ValueError('unverified native jump request variant')
     if not math.isfinite(request['caster_direction']):raise ValueError('nonfinite jump direction')

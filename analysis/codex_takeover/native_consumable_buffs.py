@@ -12,7 +12,8 @@ PRIMES=('LiDao','GenGu','YuanQi','ShenFa','DongCha','RenJin')
 
 
 def validate_state(value):
-    if (type(value)is not dict or set(value)!={'last_ms','sweetness','candy','markers'}
+    if (type(value)is not dict or not {'last_ms','sweetness','candy','markers'}<=set(value)
+            or not set(value)<={'last_ms','sweetness','candy','markers','food'}
             or type(value['last_ms'])is not int or not 0<=value['last_ms']<2**63-3600000
             or type(value['sweetness'])is not list or len(value['sweetness'])>30
             or any(type(t)is not int or not 0<t<=value['last_ms']+3600000 for t in value['sweetness'])
@@ -27,12 +28,23 @@ def validate_state(value):
             or type(candy['buff'])is not int or candy['buff']not in CANDIES
             or type(candy['until'])is not int or not 0<candy['until']<=value['last_ms']+1800000)):
         raise ValueError('离线糖果属性截止无效')
+    if 'food' in value:
+        food=value['food']
+        if type(food)is not dict or len(food)>16:raise ValueError('离线食物Buff账本无效')
+        for bid,rec in food.items():
+            if (type(bid)is not str or not bid.isdigit() or type(rec)is not dict
+                    or set(rec)!={'until','group'} or type(rec['until'])is not int
+                    or not 0<rec['until']<=value['last_ms']+3600000
+                    or type(rec['group'])is not int or rec['group']<=0):
+                raise ValueError('离线食物Buff账本无效')
     return value
 
 
 def saved(state):
-    return validate_state(state.identity['activities'].get(SECTION,
-        dict(last_ms=0,sweetness=[],candy={},markers={})))
+    value=state.identity['activities'].get(SECTION)
+    if value is None:value=dict(last_ms=0,sweetness=[],candy={},markers={})
+    value.setdefault('food',{})
+    return validate_state(value)
 
 
 def active_candy(state,now):
@@ -66,6 +78,8 @@ def snapshot(state,now):
         if len(sweet)==30:result[240162]=(min(sweet),1)
     candy=active_candy(state,now)
     if candy:result[candy['buff']]=(candy['until'],1)
+    from gift_attr_food_mobao_rules import active_food
+    result.update({buff:(until,1) for buff,until in active_food(state,now).items()})
     return result
 
 
@@ -96,6 +110,14 @@ class ConsumableBuffs:
         value['sweetness']=[t for t in value['sweetness'] if t>now]
         value['markers']={b:t for b,t in value['markers'].items() if t>now}
         if value['candy'] and value['candy']['until']<=now:value['candy']={}
+        if 'food_group' in rule:
+            group=rule['food_group']
+            value['food']={b:r for b,r in value['food'].items() if r['group']!=group and r['until']>now}
+            for effect in rule['consumable_buffs']:
+                value['food'][str(effect['buff'])]=dict(until=now+effect['seconds']*1000,group=group)
+            value['last_ms']=now
+            state.identity['activities'][SECTION]=validate_state(value)
+            return
         entry=c.active[0].entry_skills
         groups={resources()['original_buffs']['rows'][str(e['buff'])]['fields']['Group']
                 for e in rule['consumable_buffs']}

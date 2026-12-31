@@ -47,23 +47,110 @@ def apply_sources(base,sources):
     result['powers'][0]=result['fight'][0];result['powers'][1]=result['fight'][1]
     return result
 
+def _lingshi_echo_sources(equipped):
+    """星仪共鸣：按每组绝品词条数激活最高档，并缩放目标组灵势基础属性。"""
+    from native_lingshi_catalog import tables,enum_quality,enum_slot,validate_template_item
+    from additional_attributes import f32
+    t=tables()
+    templates={int(r['iItemId']):r for r in t['LingshiTable']}
+    entries={int(r['iEntryId']):r for r in t['LingshiEntryTable']}
+    groups=('SUNRISE','SUNSET','NIGHT')
+    items_by_group={g:[] for g in groups}
+    gold_counts={g:0 for g in groups}
+    for item in equipped:
+        extension=item.get('lingshi') if isinstance(item,dict) else getattr(item,'lingshi',None)
+        if extension is None:continue
+        template_id=item['template_id'] if isinstance(item,dict) else item.template_id
+        template=templates.get(template_id)
+        if template is None:continue
+        validate_template_item(template_id,extension)
+        try:slot=enum_slot(template['eSlotType'])
+        except ValueError:continue
+        group=groups[slot//4]
+        items_by_group[group].append((item,extension))
+        for part in extension['entries']:
+            entry=entries.get(int(part['id']))
+            if entry is not None and enum_quality(entry['eEntryQuality'],True)>=4:
+                gold_counts[group]+=1
+    result=[]
+    for group in groups:
+        candidates=[r for r in t['LingshiEchoTable']
+                    if str(r['eSlotGroupType']).endswith('_'+group) and gold_counts[group]>=int(r['iReqEntryNum'])]
+        if not candidates:continue
+        row=max(candidates,key=lambda r:int(r['iEchoLevel']))
+        result.append(normalize(int(row['iAttrId']),source_kind='lingshi_echo'))
+        ratio=int(row['iEchoSlotRatio'])
+        if ratio<=0:continue
+        target=str(row['eEchoSlotGroupType']).rsplit('_',1)[-1]
+        coefficient=f32(ratio/100)
+        base=[]
+        for item,extension in items_by_group.get(target,()):
+            base.append(normalize(extension['main_attr'],scale=1+extension['refine']/1000,source_kind='lingshi_echo_main'))
+            for part in extension['entries']:
+                base.append(normalize(int(entries[int(part['id'])]['iAttrId']),scale=1+part['refine']/1000,source_kind='lingshi_echo_entry'))
+        if not base:continue
+        result.append(dict(source_key=f'lingshi_echo_ratio:{group}:{target}:{ratio}',source_kind='lingshi_echo_ratio',
+                           primary=[f32(f32(sum(r['primary'][i] for r in base))*coefficient) for i in range(6)],
+                           fight=[int(f32(f32(sum(r['fight'][i] for r in base))*coefficient)) for i in range(169)],
+                           explicit_rating=f32(f32(sum(r.get('explicit_rating',0) for r in base))*coefficient),
+                           explicit_pve_rating=f32(f32(sum(r.get('explicit_pve_rating',0) for r in base))*coefficient),
+                           unresolved_nonzero=[]))
+    return result
+
+
+@lru_cache(maxsize=1)
+def _yanxi_add_attr_ids():
+    from xinfa_catalog import rows,integer
+    return frozenset(integer(r,'m_nAddAttrID') for r in rows('XinFa2YanxiTable') if integer(r,'m_nAddAttrID'))
+
+
+@lru_cache(maxsize=2048)
+def _bundle_safe_row(aid):
+    # Only group rows whose standalone bundle result is byte-identical to single-row normalize;
+    # this excludes rows with unresolved/unmapped fields while keeping their legacy per-row path.
+    from additional_attributes import normalize_additional_bundle
+    aid=int(aid)
+    n=normalize(aid,scale=1)
+    if n['unresolved_nonzero']:return False
+    b=normalize_additional_bundle([aid],{},scale=1)
+    return n['primary']==b['primary'] and n['fight']==b['fight'] and n['explicit_rating']==b['explicit_rating'] and n['explicit_pve_rating']==b['explicit_pve_rating']
+
+
 def cultivation_sources(progress,equipped=(),xinfa_fragments=(),*,career):
     import xinfa_attributes,jingmai_catalog,jingmai_gems,native_jingwei_catalog
     sources=[];xinfa=progress.get('xinfa',{});jingmai=progress.get('jingmai',{})
+    from additional_attributes import normalize_additional_bundle
+    # Native client 0x336d5f0/0x3359d10 merges scaled rows in float32 first and truncates once;
+    # grouping Yanxi and canpian prime/sub rows per slot avoids per-row wire/int truncation eating
+    # 1~4% of the slot efficiency (e.g. 30% slot previously yielded only ~28.7% Yanxi gongli).
+    v2_slots={str(k) for k in xinfa.get('pages_new',{}).get(str(xinfa.get('page',0)),{})}
+    yanxi_ids=_yanxi_add_attr_ids();yanxi_groups={}
     for source in xinfa_attributes.sources(xinfa,jingmai)['sources']:
         weight=source['weight']
-        if 'attr_id' in source:sources.append(normalize(source['attr_id'],scale=weight,source_kind='xinfa_'+source['source']))
+        if ('attr_id' in source and source['source']=='equipped' and str(source.get('slot')) in v2_slots
+                and source['attr_id'] in yanxi_ids and _bundle_safe_row(source['attr_id'])):
+            yanxi_groups.setdefault((int(source['slot']),str(weight)),[]).append(source['attr_id'])
+        elif 'attr_ids' in source:
+            sources.append(normalize_additional_bundle(source['attr_ids'],source.get('node_attributes'),scale=weight,source_key='xinfa2_base:'+str(source.get('slot',0))))
+        elif 'attr_id' in source:sources.append(normalize(source['attr_id'],scale=weight,source_kind='xinfa_'+source['source']))
         elif 'raw_attributes' in source:sources.append(normalize_node_attributes(source['raw_attributes'],scale=weight,source_key='xinfa_nodes:'+str(source['slot'])))
         elif 'common' in source:sources.append(normalize_qianxiu(source['common'],scale=weight,source_key='xinfa_potential:'+str(source['slot'])))
         else:
             p=source['primary'];sources.append(dict(primary=[int(Decimal(str(v))*Decimal(weight)) for v in p[:6]],fight=[0]*169,explicit_rating=int(Decimal(str(p[6]))*Decimal(weight))))
+    for (slot,weight),aids in yanxi_groups.items():
+        sources.append(normalize_additional_bundle(aids,{},scale=weight,source_key=f'xinfa_yanxi:{slot}'))
     from native_canpian import attribute_sources as canpian_sources
+    canpian_groups={}
     for source in canpian_sources(xinfa,[asdict(item)for item in xinfa_fragments],jingmai)['sources']:
-        sources.append(normalize(source['attr_id'],scale=source['weight'],source_kind=source['source']))
+        if source['source'] in ('canpian_prime','canpian_sub') and _bundle_safe_row(source['attr_id']):
+            canpian_groups.setdefault((source['source'],int(source['slot']),str(source['weight'])),[]).append(source['attr_id'])
+        else:
+            sources.append(normalize(source['attr_id'],scale=source['weight'],source_kind=source['source']))
+    for (kind,slot,weight),aids in canpian_groups.items():
+        sources.append(normalize_additional_bundle(aids,{},scale=weight,source_key=f'{kind}:{slot}'))
     sources.append(normalize_node_attributes(jingmai_catalog.attributes(jingmai),source_key='jingmai_nodes'))
     sources.append(normalize_node_attributes(jingmai_gems.attributes(jingmai),source_key='jingmai_gems'))
-    for aid in native_jingwei_catalog.base_skills(progress.get('jingwei',{})):
-        sources.append(normalize(aid,source_kind='jingwei_piece'))
+    sources.extend(native_jingwei_catalog.attribute_sources(progress.get('jingwei',{})))
     from native_lingshi_catalog import tables,validate_template_item
     entries={int(r['iEntryId']):r for r in tables()['LingshiEntryTable']}
     for item in equipped:
@@ -76,6 +163,7 @@ def cultivation_sources(progress,equipped=(),xinfa_fragments=(),*,career):
     from lingshi_features import feature_effect_ids
     for aid in feature_effect_ids(progress.get('lingshi',{}),[asdict(item) for item in equipped]):
         sources.append(normalize(aid,source_kind='lingshi_feature'))
+    sources.extend(_lingshi_echo_sources(equipped))
     longzhu=progress.get('longzhu',{})
     if longzhu.get('slots'):
         from native_longzhu import normalize as normalize_longzhu
@@ -118,6 +206,11 @@ def compose_profile(base,state,*,cultivation=None,shenbing=None,equipped=None,id
     worn=state.equipped if equipped is None else equipped
     fragments=getattr(state,'xinfa_fragments',())if xinfa_fragments is None else xinfa_fragments
     sources=cultivation_sources(progress,worn,fragments,career=base['id'])
+    _attr_now=time.time() if fashion_now is None else fashion_now
+    from gift_attr_food_mobao_rules import state_sources as gift_state_sources
+    sources.extend(gift_state_sources(state,_attr_now,profile['primary']))
+    from xinfa_passive_buff_rules import add_sources as xinfa_passive_add_sources
+    sources.extend(xinfa_passive_add_sources(progress))
     achievement_attributes=set();title_refs={};primary_title_refs={}
     if getattr(state,'achievements',None):
         from achievement_progress import attribute_sources
@@ -182,6 +275,8 @@ def compose_profile(base,state,*,cultivation=None,shenbing=None,equipped=None,id
         music=for_scene(music_gain,actor=music_gain['actor'],scene='profile-composition',now_ms=now_ms)
         sources.extend(music['sources'])
     profile=apply_sources(profile,sources)
+    from xinfa_passive_buff_rules import project as xinfa_passive_project
+    profile=xinfa_passive_project(profile,progress)
     if title_refs:profile['_title_wear_buffs']=title_refs
     from xinfa_skills import equipped_skills
     learned=equipped_skills(progress.get('xinfa',{}))
@@ -283,6 +378,8 @@ def compose_profile(base,state,*,cultivation=None,shenbing=None,equipped=None,id
     if title_primary:
         from native_title_attributes import project_primary
         result=project_primary(result,primary_title_refs)
+    from skill_grant_extras import apply_profile_extras
+    result=apply_profile_extras(result,getattr(state,'children',None))
     return result
 
 def lingshi_power(profile,attr_ids):

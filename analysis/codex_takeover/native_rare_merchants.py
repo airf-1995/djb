@@ -4,7 +4,7 @@ from dataclasses import replace
 from hashlib import sha256
 import secrets
 
-from cultivation_state import MAX_HISTORY
+from cultivation_state import MAX_HISTORY, prune_history
 from native_purchase_store import Offer,PurchaseError,transaction_lock
 from native_rare_bag import snapshot
 from rare_collection_state import catalog
@@ -40,8 +40,6 @@ def handle(service,mid,inner,*,randbelow=secrets.randbelow):
                     raise PurchaseError('奇珍商人赠礼回执冲突')
                 return [*mall.snapshot_packets(),*(snapshot(store.state) if not store.state.rare_items else []),wire.info(store.state,now),
                         *map(bytes.fromhex,previous['response'])]
-            if len(store.state.cultivation_history) >= MAX_HISTORY:
-                raise PurchaseError('奇珍商人赠礼回执已满')
             point = c.npcs.interaction_point(c.npcs.talking) if c.npcs.talking else None
             if (not c.scene_ready or store.state.travel['pending'] or store.state.powers[0][0] <= 0
                     or point is None or point['template_id'] != npc):
@@ -71,6 +69,7 @@ def handle(service,mid,inner,*,randbelow=secrets.randbelow):
             if awarded:
                 store._deliver(proposed,offer,1)
             reply = wire.result(0,npc,position)
+            prune_history(proposed.cultivation_history)
             proposed.cultivation_history[token] = dict(system='equipment',command=command,response=[reply.hex()])
             packets = [*mall.snapshot_packets(proposed),*(snapshot(proposed) if not proposed.rare_items else []),
                        wire.info(proposed,now),wire.favor(npc,row['favor']),reply]

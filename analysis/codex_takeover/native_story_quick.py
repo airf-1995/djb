@@ -426,9 +426,12 @@ def validate_mail(progress):
     mail = progress['mail']
     if type(mail) is not dict:
         raise ValueError('剧情奖励邮件结构无效')
+    allowed_keys = {'source','sent','read_at','items','taken','claimed'}
     for key, row in mail.items():
         if (type(key) is not str or re.fullmatch('[0-9a-f]{32}', key) is None
-                or type(row) is not dict or set(row) != {'source','sent','read_at','items','taken','claimed'}
+                or type(row) is not dict or not allowed_keys <= set(row) <= allowed_keys | {'title', 'text'}
+                or any(type(row.get(k)) is not str or len(row[k].encode('utf-8')) > limit
+                       for k, limit in (('title', 63), ('text', 1023)) if k in row)
                 or type(row['source']) is not str or re.fullmatch(r'(item|quest)\.\d+', row['source']) is None
                 or type(row['sent']) is not int or not 0 < row['sent'] < 2**31
                 or type(row['read_at']) is not int or row['read_at'] and not row['sent'] <= row['read_at'] < 2**31
@@ -460,8 +463,8 @@ def mail_rows(store):
                     if p.kind == 'normal' else EquipmentItem(tid, mid+i, i, p.durability, flags=flags,
                                                             expire_time=expiry, expire_duration=duration))
             attachments.append(None if record['taken'] & (1 << i) else item)
-        yield dict(record, id=mid, sender='剧情奖励', title='章节任务奖励',
-                   text='背包空间不足，原章节奖励已随本次任务提交保存，请领取附件。',
+        yield dict(record, id=mid, sender='剧情奖励', title=record.get('title', '章节任务奖励'),
+                   text=record.get('text', '背包空间不足，原章节奖励已随本次任务提交保存，请领取附件。'),
                    expires=2**31-1, story_quick_mail=key, exact_attachments=tuple(attachments),
                    attachments=tuple((tid, count) for tid, count, flags in record['items']))
 

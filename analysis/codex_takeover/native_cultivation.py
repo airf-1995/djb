@@ -7,9 +7,9 @@ import copy,hashlib,time
 from dataclasses import asdict,replace
 from native_items import NormalItem,EquipmentItem,build_update,build_result,decode_transfer,decode_batch_transfer
 from native_purchase_store import PurchaseError,Offer,MAX_MONEY,integer,transaction_lock
-from cultivation_state import SYSTEMS,MAX_HISTORY,validate_json,validate_progress
+from cultivation_state import SYSTEMS,MAX_HISTORY,validate_json,validate_progress,prune_history
 from native_local_server import wire
-from wenxin_item import COLLECTION_CONTAINER,without_owned_items
+from wenxin_item import COLLECTION_CONTAINER,COLLECTION_SLOTS,without_owned_items
 
 def packets(value):
     result=[value] if type(value) is bytes else list(value or [])
@@ -140,13 +140,12 @@ class Cultivation:
     def _wenxin_collection_clears(self,command):
         # A retried command must reflect the current contents of affected slots.
         if command['action']=='collection_transfer':
-            key='source_slot' if command['transfer_action']==6 else 'destination_slot'
-            touched={row[key] for row in command['rows']}
+            touched={row['source_slot'] for row in command['rows'] if row.get('source')==COLLECTION_CONTAINER}
         elif command['action']=='decompose' and command['container']==COLLECTION_CONTAINER:
             touched=set(command['slots'])
         else:
             return []
-        occupied={item.position for item in self.mall.store.state.wenxin_collection}
+        occupied={item.position for item in self.mall.store.state.wenxin_collection if item.container==COLLECTION_CONTAINER}
         clear=[(COLLECTION_CONTAINER,slot) for slot in sorted(touched-occupied)]
         return [build_update(clear=clear)] if clear else []
 
@@ -330,7 +329,6 @@ class Cultivation:
         if type(equipment_consumes) is not list or len(equipment_consumes)>20:raise PurchaseError('Invalid equipment consumption list')
         changed=plan['progress']!=store.state.cultivation[key] or any(costs.values()) or bool(materials) or bool(grants) or bool(consumes) or bool(move) or bool(wallet_grants) or bool(equipment_updates) or bool(equipment_consumes) or bool(wenxin_consumes) or bool(wenxin_moves) or bool(zhenpai_consumes) or bool(fashion_grants) or bag_replacement is not None or canpian_transfer is not None or affix_change is not None
         if not changed:return [*notifications,*reply]
-        if len(store.state.cultivation_history)>=MAX_HISTORY:raise PurchaseError('Cultivation history capacity exceeded')
         proposed=copy.deepcopy(store.state);proposed.cultivation[key]=copy.deepcopy(plan['progress'])
         if key=='jingmai' and command['action']=='upgrade':
             from achievement_events import record
@@ -380,13 +378,24 @@ class Cultivation:
             rows=proposed.items if command['container']==2 else proposed.wenxin_collection
             rows[:]=[item for item in rows if item.guid not in wenxin_consumes]
         if wenxin_moves:
-            into=command['transfer_action']==1
-            source,destination=(proposed.items,proposed.wenxin_collection) if into else (proposed.wenxin_collection,proposed.items)
-            container=COLLECTION_CONTAINER if into else 2
-            by_position={item.position:item for item in source}
-            for start,end in wenxin_moves.items():
-                destination.append(replace(by_position[start],container=container,position=end))
-            source[:]=[item for item in source if item.position not in wenxin_moves]
+            if isinstance(wenxin_moves,dict):
+                into=command['transfer_action']==1
+                sc,dc=(2,COLLECTION_CONTAINER) if into else (COLLECTION_CONTAINER,2)
+                move_list=[dict(guid=None,from_container=sc,from_slot=int(s),to_container=dc,to_slot=int(d)) for s,d in wenxin_moves.items()]
+            else:
+                move_list=list(wenxin_moves)
+            moved_guids=set()
+            for m in move_list:
+                src_list=proposed.wenxin_collection if m['from_container']==COLLECTION_CONTAINER else proposed.items
+                found=[item for item in src_list if (item.guid==m['guid'] if m.get('guid') is not None else item.position==m['from_slot']) and item.container==m['from_container']]
+                if len(found)!=1 or found[0].wenxin is None or found[0].guid in moved_guids:
+                    raise PurchaseError('文心转移源实例状态已变化')
+                item=found[0];moved_guids.add(item.guid)
+                dst_list=proposed.wenxin_collection if m['to_container']==COLLECTION_CONTAINER else proposed.items
+                if any(other.guid!=item.guid and other.container==m['to_container'] and other.position==m['to_slot'] for other in dst_list):
+                    raise PurchaseError('文心转移目标位置已占用')
+                src_list.remove(item)
+                dst_list.append(replace(item,container=m['to_container'],position=m['to_slot']))
         for expected in zhenpai_consumes:
             rows=proposed.items if expected['container']==2 else proposed.equipped
             source=next((item for item in rows if item.guid==expected['guid']),None)
@@ -481,8 +490,15 @@ class Cultivation:
             elif 'wenxin' in row:
                 if key!='fusion' or command['action']!='identify' or count!=1 or store.policies[tid].kind!='equipment':
                     raise PurchaseError('必须通过文心鉴定创建文心武学装备')
-                proposed.items=[replace(item,wenxin=copy.deepcopy(row['wenxin'])) if item.guid not in existing else item for item in proposed.items]
-                created_equipment.extend(item for item in proposed.items if item.guid not in existing)
+                made=[item for item in proposed.items if item.guid not in existing]
+                if len(made)!=1:raise PurchaseError('文心鉴定产物实例数量异常')
+                item=made[0];proposed.items.remove(item)
+                used_slots={it.position for it in proposed.wenxin_collection if it.container==COLLECTION_CONTAINER}
+                free=next((s for s in range(COLLECTION_SLOTS) if s not in used_slots),None)
+                if free is None:raise PurchaseError('文心背包已满')
+                placed=replace(item,container=COLLECTION_CONTAINER,position=free,wenxin=copy.deepcopy(row['wenxin']))
+                proposed.wenxin_collection.append(placed)
+                created_equipment.append(placed)
         after_grants=plan.get('response_after_grants')
         if after_grants:
             kind=after_grants.get('kind')
@@ -511,6 +527,7 @@ class Cultivation:
                 profile,powers=self.prepare_profile(proposed.cultivation,equipped=proposed.equipped,xinfa_fragments=proposed.xinfa_fragments)
             else:profile,powers=self.prepare_profile(proposed.cultivation,equipped=proposed.equipped)
             proposed.powers=copy.deepcopy(powers)
+        prune_history(proposed.cultivation_history)
         proposed.cultivation_history[token]={'system':key,'command':copy.deepcopy(command),'response':[p.hex() for p in reply]}
         store._validate(proposed)
         effects=self.prepare_effects(proposed) if self.prepare_effects else None
@@ -592,7 +609,12 @@ class Cultivation:
             self.emit('cultivation_rejected',actor=self.mall.actor,system=key,mid=mid,error=str(error))
             if key=='affix' and mid in (0x4346,0x437b):return []
             failure=getattr(adapter,'failure',None)
-            return packets(failure(request,str(error))) if failure and request is not None else []
+            if failure and request is not None:
+                try:
+                    return packets(failure(request,str(error),store.state.cultivation.get(key)))
+                except TypeError:
+                    return packets(failure(request,str(error)))
+            return []
 
     def handle_equipment_transfer(self,inner):
         request=decode_transfer(inner)

@@ -2,7 +2,7 @@
 from copy import deepcopy
 from hashlib import sha256
 
-from cultivation_state import MAX_HISTORY
+from cultivation_state import MAX_HISTORY, prune_history
 from native_purchase_store import PurchaseError,transaction_lock
 import rare_merchant_protocol
 import rare_wish_protocol as wire
@@ -31,8 +31,6 @@ def handle(service,inner):
                 if previous['system'] != 'equipment' or previous['command'] != command:
                     raise PurchaseError('奇珍心愿回执冲突')
                 return [rare_merchant_protocol.info(store.state,now),wire.result(0,store.state.rare_wishes)]
-            if len(store.state.cultivation_history) >= MAX_HISTORY:
-                raise PurchaseError('奇珍心愿设置回执已满')
             if len(rows) > rules.slots(store.state.rare_collection):
                 raise PurchaseError('奇珍收藏数量尚未达到心愿栏位要求')
             if store.state.rare_wishes and now < store.state.rare_wishes['updated']:
@@ -40,6 +38,7 @@ def handle(service,inner):
             proposed = deepcopy(store.state)
             proposed.rare_wishes = dict(updated=now,rows=rows)
             reply = wire.result(0,proposed.rare_wishes)
+            prune_history(proposed.cultivation_history)
             proposed.cultivation_history[token] = dict(system='equipment',command=command,response=[reply.hex()])
             packets = [rare_merchant_protocol.info(proposed,now),reply]
             store._commit(proposed)

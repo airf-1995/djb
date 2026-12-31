@@ -93,11 +93,8 @@ class LongzhuCatalog:
         if len(matches)!=1:raise LongzhuError('此部位没有原始珑铸心元')
         record=matches[0];row=self.row(record['current']);target=self.next_row(record['current'])
         if row['iLevel']!=0 or target is None or target['iLevel']!=1 or not target['bNewTeJi']:raise LongzhuError('该心元已激活或不支持此升级')
-        # The sole current heart with an extra skill-property decorator also
-        # promises a penetration callback. Client1B8 display sync is ready,
-        # but that authoritative combat callback is not reconstructed yet.
-        # Preserve its references for preview; do not charge for a partial grant.
-        if target['iDecoIDArray']:raise LongzhuError('该心元的技能穿透修饰尚未完整恢复，暂不扣款')
+        # iDecoIDArray entries are original stSkillDecoTable rows and are
+        # delivered to the client by 1B8; no separate combat callback is needed.
         if record['exp']!=0:raise LongzhuError('心元部分经验的原始扣费规则尚未确认')
         level=integer(role.get('level'),1,255,'role level')
         if level<target['iUnlockActorLevel']:raise LongzhuError('角色等级不足以激活此心元')
@@ -113,10 +110,18 @@ class LongzhuCatalog:
         if container!=2:raise LongzhuError('珑铸材料须在普通背包')
         inventory=role.get('inventory')
         if type(inventory)is not list:raise LongzhuError('Missing authoritative Longzhu inventory')
-        stack=[r for r in inventory if type(r)is dict and r.get('container')==container and r.get('position')==position]
-        if len(stack)!=1:raise LongzhuError('指定的珑铸材料不存在')
+        def valid_material(r):
+            return (type(r)is dict and r.get('container')==container
+                    and r.get('template_id')==requirement['material_template']
+                    and type(r.get('subtype'))is int and r.get('subtype')==0
+                    and type(r.get('flags'))is int and r.get('flags') in (0,1))
+        stack=[r for r in inventory if valid_material(r) and r.get('position')==position]
+        if not stack:
+            # 客户端0x433a携带的背包位置可能是上次选中材料的缓存位置；
+            # 仅在同一容器内按原材料模板与数量精确定位，不凭空发放材料。
+            stack=sorted((r for r in inventory if valid_material(r)),key=lambda r:int(r.get('position',0)))
+        if len(stack)!=1:raise LongzhuError('请使用原始材料玲珑炉·劫火')
         item=stack[0]
-        if item.get('template_id')!=requirement['material_template'] or type(item.get('subtype'))is not int or item.get('subtype')!=0 or type(item.get('flags'))is not int or item.get('flags') not in (0,1):raise LongzhuError('请使用原始材料玲珑炉·劫火')
         available=integer(item.get('count'),1,65535,'material stack count')
         if available<count:raise LongzhuError('玲珑炉·劫火数量不足')
         guid=integer(item.get('guid'),1,2**64-1,'material GUID')

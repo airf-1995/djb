@@ -288,7 +288,9 @@ def quote_identify(role,progress,state,command):
         cost+=rule[4]*quantity
         count+=quantity
         released+=item['count']==quantity
-    if role['bag_slots']-len(bag)+released<count:
+    # 鉴定产物直接进入文心背包（容器54），容量按文心背包剩余空位判定而非普通背包。
+    collection_positions={it['position'] for it in role.get('wenxin_collection',[]) if it.get('container',COLLECTION_CONTAINER)==COLLECTION_CONTAINER}
+    if COLLECTION_SLOTS-len(collection_positions)<count:
         return dict(progress=progress,response=[wire.identify_result(-7822725)])
     if role['wallets'].get('silver',0)<cost:
         return dict(progress=progress,response=[wire.identify_result(-7822708)])
@@ -351,33 +353,40 @@ def quote_decompose(role,progress,command):
 def quote_collection_transfer(role,progress,command,now):
     from native_items import build_result
     from wenxin_item import realm_levels
-    action=command['transfer_action'];into=action==1
-    source_container,destination_container=(2,COLLECTION_CONTAINER) if into else (COLLECTION_CONTAINER,2)
-    ordinary=role['inventory'];collection=role['wenxin_collection']
-    source={item['position']:item for item in (ordinary if into else collection)}
-    occupied={item['position'] for item in (collection if into else ordinary)}
-    source_limit,destination_limit=(role['bag_slots'],COLLECTION_SLOTS) if into else (COLLECTION_SLOTS,role['bag_slots'])
-    moves={};tid=0
+    action=command['transfer_action']
+    ordinary=[item for item in role['inventory'] if item.get('container',2)==2]
+    collection=list(role['wenxin_collection'])
+    lists={2:ordinary,COLLECTION_CONTAINER:collection}
+    limits={2:role['bag_slots'],COLLECTION_CONTAINER:COLLECTION_SLOTS}
+    occupied={c:{item['position'] for item in lists[c]} for c in (2,COLLECTION_CONTAINER)}
+    moves=[];used_positions=set();used_guids=set();removed_guids=set();tid=0
+    if action not in (1,6) or not command['rows']:
+        return dict(progress=progress,response=[build_result(action,-7822717,0,command['callback'])])
     for row in command['rows']:
-        start=row['source_slot'];end=row['destination_slot']
-        if (row['source'],row['destination'])!=(source_container,destination_container):
+        sc,dc=row['source'],row['destination']
+        if (sc,dc) not in ((2,COLLECTION_CONTAINER),(COLLECTION_CONTAINER,2)):
             return dict(progress=progress,response=[build_result(action,-7822717,0,command['callback'])])
-        item=source.get(start)
-        tid=item['template_id'] if item and into else 0
-        if not 0<=start<source_limit or not 0<=end<destination_limit or start in moves or row['count'] not in (0,1):
+        into=dc==COLLECTION_CONTAINER
+        start=row['source_slot'];end=row['destination_slot']
+        item=next((i for i in lists[sc] if i['position']==start),None)
+        tid=item['template_id'] if item else 0
+        if (not 0<=start<limits[sc] or not 0<=end<limits[dc]
+                or (sc,start) in used_positions or row['count'] not in (0,1)):
             error=-7822711
-        elif item is None or item.get('wenxin') is None:
+        elif item is None or item.get('wenxin') is None or item['guid'] in used_guids:
             error=-7822715
-        elif end in occupied:
+        elif end in occupied[dc]:
             error=-7822725 if into else -120008
         elif into and role['level']<realm_levels()[item['wenxin']['xinjing_id']]:
             error=-7822706
         else:
-            moves[start]=end
-            occupied.add(end)
+            used_positions.add((sc,start));used_guids.add(item['guid'])
+            occupied[dc].add(end)
+            moves.append(dict(guid=item['guid'],from_container=sc,from_slot=start,to_container=dc,to_slot=end))
+            if not into:removed_guids.add(item['guid'])
             continue
         return dict(progress=progress,response=[build_result(action,error,tid,command['callback'])])
-    updated=progress if into else without_owned_items(progress,{source[slot]['guid'] for slot in moves})
+    updated=without_owned_items(progress,removed_guids) if removed_guids else progress
     return dict(progress=updated,wenxin_moves=moves,
                 response=[build_result(action,0,tid,command['callback'])])
 

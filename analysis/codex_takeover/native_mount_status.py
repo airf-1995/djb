@@ -130,10 +130,13 @@ def speed_source(e,state,scope,now,store,*,wall_now=None):
     for position in(29,30):
         tid=equipment[position]
         if not tid:continue
-        row=rows[str(tid)]
+        row=rows.get(str(tid))
+        if row is None:
+            continue
+        base_row=rows.get(str(equipment[29]))
         if position not in row['positions']or any(any(c)for c in row['conditions']):
             raise ValueError('骑乘速度来源部位或原属性条件未核验')
-        if position==30 and not(set(row['categories'])&set(rows[str(equipment[29])]['categories'])-{20000}):
+        if position==30 and (base_row is None or not(set(row['categories'])&set(base_row['categories'])-{20000})):
             continue
         sources.append(dict(template=tid,position=position,attributes=row['attributes']))
     return dict(lease='mount_equipment_11017',kind='original_mount_equipment_speed',serial=buff['serial'],

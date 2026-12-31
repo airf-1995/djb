@@ -143,9 +143,7 @@ def apply(session,mid,inner,choice,now,base_profile_for):
     clearing = mid==SELECT and choice==CLEAR
     if (mid==EXPAND and digest in data['unlocks']) or (clearing and digest==data.get('last_clear')):
         return False
-    if mid==EXPAND or mid==SELECT and not clearing:
-        if issue:=qualification_issue(dict(role,career=main),state,now):
-            raise ValueError(issue[1].replace('转职前','衍武前'))
+    # 离线衍武跳过原门派前置任务与见闻资格门槛（保留上方 81 级等级与下方衍武丹消耗校验）。
     slots = len(data['unlocks'])+1
     cooldown = (bool(data['switch_at']) and now<data['switch_at']+RELAXED_CD_SECONDS) if _offline_relaxed() else now<data['switch_at']+cfg.switch_cd_raw
     target = choice if choice in transfer_genders() else None

@@ -62,12 +62,12 @@ def switch_proposal(state, target, now):
         origins = dict(source=main,target=source,
                        equipment={guid:(old,new) for guid,old,new in data['equipment']},
                        fashion=dict(data['fashion']))
-        draft,_ = prepare_equipment_wardrobe_and_longzhu(draft,source,main,definitions,returning=origins)
+        draft,_ = prepare_equipment_wardrobe_and_longzhu(draft,source,main,definitions,returning=origins,allow_collisions=True)
         prepare_training(draft.children['children'],source,main,undo=data.get('training',()))
         draft.dual_career.update(equipment=[],fashion=[])
         draft.dual_career.pop('training',None)
     if target!=main:
-        draft,origins = prepare_equipment_wardrobe_and_longzhu(draft,main,target,definitions)
+        draft,origins = prepare_equipment_wardrobe_and_longzhu(draft,main,target,definitions,allow_collisions=True)
         current = draft.dual_career
         current['equipment'] = [[guid,old,new] for guid,(old,new) in sorted(origins['equipment'].items())]
         current['fashion'] = [list(pair) for pair in sorted(origins['fashion'].items())]

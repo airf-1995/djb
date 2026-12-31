@@ -588,7 +588,13 @@ table.data-tbl tbody tr:hover{background:rgba(226,189,114,.05)}
                 <button class="btn-sub" id="btn-restore-all">一键补满气血/定力</button>
                 <button class="btn-sub" id="btn-max-idexp">一键补满身份历练</button>
                 <button class="btn-sub" id="btn-max-xinfa">基础心法一键满重</button>
+                <button class="btn-sub" id="btn-max-xinfa-yanxi">一键点满装备心法研习枢机</button>
+                <button class="btn-sub" id="btn-complete-main-story">主线一键完成（门派+公共）</button>
+                <button class="btn-sub" id="btn-child-growth-max">小师妹30天排课+才艺武艺满</button>
                 <button class="btn-danger" id="btn-leave-dung" style="font-size:12px;padding:8px">强制离开副本</button>
+                <button class="btn-sub" id="btn-max-shenbing">一键点满所有神兵（含神鉴后）</button>
+                <button class="btn-sub" id="btn-max-child-skills">一键点满小师妹技能</button>
+                <button class="btn-sub" id="btn-collect-all-fashion" style="grid-column:1 / -1">一键收藏所有服装（时装）</button>
               </div>
               <div style="margin-top:12px;padding-top:10px;border-top:1px dashed rgba(218,179,102,.18);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center">
                 <select class="role-select" id="b2-career-select" style="max-width:none;padding:7px 9px;font-size:12px" title="选择要同屏召唤演示全套主动技能的门派">
@@ -1235,6 +1241,30 @@ $('btn-restart-console').onclick = async () => {
 $('btn-restore-all').onclick = () => runAction({ action: 'quick_restore_all' }, $('btn-restore-all'));
 $('btn-max-idexp').onclick = () => runAction({ action: 'quick_max_identity_exp' }, $('btn-max-idexp'));
 $('btn-max-xinfa').onclick = () => runAction({ action: 'quick_max_xinfa' }, $('btn-max-xinfa'));
+$('btn-max-xinfa-yanxi').onclick = () => {
+  if (!confirm('确认将当前页装备中的所有誊心/无象衍心（新）心法研习重数点满（9重）并激活本重全部枢机点？\n不消耗研习材料/银两，执行前自动备份存档。')) return;
+  runAction({ action: 'quick_max_xinfa_yanxi' }, $('btn-max-xinfa-yanxi'));
+};
+$('btn-complete-main-story').onclick = () => {
+  if (!confirm('确认对【当前所选角色】执行主线一键完成？\n1. 仅结算该角色的门派路线与公共主线（含巴蜀公共主线），不移动角色/不传送，不改支线进度。\n2. 碎银、修为、阅历（受原表等级上限规则）及任务技能按原任务表结算；已完成的不重复发奖。\n3. 物品奖励按每封最多14件分批发放至角色邮箱，请进游戏后到邮箱领取。\n执行前自动备份存档。')) return;
+  runAction({ action: 'quick_complete_main_story' }, $('btn-complete-main-story'));
+};
+$('btn-child-growth-max').onclick = () => {
+  if (!confirm('确认对【当前所选角色】的小师妹执行一键养成？\n1. 已完成30天排课阶段（进入第2阶段毕业/可游历状态，剩余天数游历次数补发）。\n2. 才艺 5 项直接拉满至原表上限（1000），武艺（五维）拉满至当前等级与倾向的原表上限。\n执行前自动备份存档。')) return;
+  runAction({ action: 'quick_complete_child_growth' }, $('btn-child-growth-max'));
+};
+$('btn-max-shenbing').onclick = () => {
+  if (!confirm('确认一键激活并点满全部神兵（含开启神鉴后 32 级及全部注解满级）？\n将不消耗材料/银两，自动备份存档并补发里程碑装备奖励。')) return;
+  runAction({ action: 'quick_max_shenbing' }, $('btn-max-shenbing'));
+};
+$('btn-max-child-skills').onclick = () => {
+  if (!confirm('确认一键学会并点满全部小师妹技能（15 组被动 + 14 组全门派合击）并解锁全部技能栏位？\n将不消耗材料/碎银，自动备份存档。')) return;
+  runAction({ action: 'quick_max_child_skills' }, $('btn-max-child-skills'));
+};
+$('btn-collect-all-fashion').onclick = () => {
+  if (!confirm('确认一键永久收藏衣柜目录内全部时装（含坐骑外观与师妹时装，不改动当前穿戴）？\n执行前会自动备份存档。')) return;
+  runAction({ action: 'quick_max_fashion_collect' }, $('btn-collect-all-fashion'));
+};
 $('btn-leave-dung').onclick = () => runAction({ action: 'quick_leave_dungeon' }, $('btn-leave-dung'));
 $('btn-b2-start').onclick = () => runAction({ action: 'b2_showcase', operation: 'start', career: Number($('b2-career-select').value) }, $('btn-b2-start'));
 $('btn-b2-stop').onclick = () => runAction({ action: 'b2_showcase', operation: 'stop' }, $('btn-b2-stop'));

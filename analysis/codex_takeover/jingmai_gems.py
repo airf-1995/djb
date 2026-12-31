@@ -215,6 +215,7 @@ def quote(role,progress,request,wall_now):
         if int(row['m_nAbilityType'])==YULINGONG_GEM and int(row.get('m_nAbilitySubType',0))!=int(place.get('m_eTopologyGemSubType',0)):raise ValueError('砭石类型不符合穴位要求')
         if role['level']<int(row.get('m_nLevelCond',0)):raise ValueError('镶嵌所需角色等级不足')
         old_key=tuple(gem.get('attachments',[[0,0] for _ in range(10)])[page])
+        if key[0]!=3 and any(s['group']==gem['group'] and (s['channel'],s['position']) not in (key,old_key) for s in selected):raise ValueError('当前页已镶嵌同组砭石')
         if gem['group'] in unique_gem_groups():
             if any(s['group']==gem['group'] and (s['channel'],s['position']) not in (key,old_key)
                    for page_selected in selections for s in page_selected):
