@@ -2,6 +2,7 @@
 from pathlib import Path
 from functools import lru_cache
 import copy,hashlib,json
+from native_career_state_patch import clone_plain
 CORE=Path(__file__).resolve().parent;PATH=CORE/'static/combat/shared_buff_resources.json'
 _extra_overlay=None
 
@@ -12,7 +13,7 @@ def resources():
     return d
 
 def sources():
-    out=copy.deepcopy(resources()['sources'])
+    out=clone_plain(resources()['sources'])
     if _extra_overlay is not None:
         ref=_extra_overlay.source;out[ref['path']]=dict(bytes=ref['bytes'],sha256=ref['sha256'])
     return out
@@ -28,9 +29,9 @@ def bind_extra_categories(overlay):
     if type(overlay)is not ExtraCategories:raise ValueError('Validated exact ExtraCategories instance required')
     if _extra_overlay is not None:
         if _extra_overlay.source!=overlay.source:raise ValueError('Extra category source already bound; live replacement refused')
-        return copy.deepcopy(_extra_overlay.source)
+        return clone_plain(_extra_overlay.source)
     _extra_overlay=copy.deepcopy(overlay)
-    return copy.deepcopy(_extra_overlay.source)
+    return clone_plain(_extra_overlay.source)
 
 def source_check():
     for path,stamp in sources().items():
@@ -44,14 +45,14 @@ def _id(n):
 
 def definition(buff_id):
     """None means uncaptured definition,not original native nullptr."""
-    row=copy.deepcopy(resources()['definitions'].get(_id(buff_id)))
+    row=clone_plain(resources()['definitions'].get(_id(buff_id)))
     from fashion_paired_flight import FLIGHT_BUFFS,MODE,buff_definitions as paired_flight_buffs
     if buff_id in FLIGHT_BUFFS:
-        row=copy.deepcopy(paired_flight_buffs()[buff_id])
+        row=clone_plain(paired_flight_buffs()[buff_id])
     elif buff_id==MODE:
         from literal_skill_books import buff_material as literal_book_buffs
         captured=literal_book_buffs()[MODE]
-        row.update({key:copy.deepcopy(captured[key])
+        row.update({key:clone_plain(captured[key])
                     for key in ('all_categories','extra_categories','extra_categories_captured')})
     if buff_id==160030:
         from native_taibai_current_source import input_buff_definition
@@ -92,10 +93,10 @@ def definition(buff_id):
         row=buff_definition(buff_id)
     if row is None:
         from native_equipment_effects import resources as weapon_resources
-        row=copy.deepcopy(weapon_resources()['buffs'].get(str(buff_id)))
+        row=clone_plain(weapon_resources()['buffs'].get(str(buff_id)))
     if row is None:
         from literal_skill_books import buff_material as literal_book_buffs
-        row=copy.deepcopy(literal_book_buffs().get(buff_id))
+        row=clone_plain(literal_book_buffs().get(buff_id))
     if row is None:
         from native_mount_flight import buff_definition as mount_flight_buff
         row=mount_flight_buff(buff_id)
@@ -107,14 +108,14 @@ def definition(buff_id):
             functions={})
     if row is None and buff_id in (11009,11012,11013):
         from native_special_jump import alternate_resources
-        row=copy.deepcopy(alternate_resources()[1][buff_id])
+        row=clone_plain(alternate_resources()[1][buff_id])
     return _extra_overlay.augment(row)if _extra_overlay is not None else row
 
-def members(group):return copy.deepcopy(resources()['group_members'].get(_id(group),[]))
+def members(group):return clone_plain(resources()['group_members'].get(_id(group),[]))
 
 def material(buff_id):
     key=_id(buff_id);d=resources();row=definition(buff_id)
     actual=next((r['group']for r in d['membership_index']if r['id']==buff_id),None)
     return dict(id=buff_id,definition=row,definition_captured=row is not None,actual_group=actual,
-        native_id_present=actual is not None,original_addbuff_calls=copy.deepcopy(d['addbuff_literals'].get(key,[])),
-        lifetime_seconds=None,lifetime_unit_proved=False,duration=copy.deepcopy(d['duration']))
+        native_id_present=actual is not None,original_addbuff_calls=clone_plain(d['addbuff_literals'].get(key,[])),
+        lifetime_seconds=None,lifetime_unit_proved=False,duration=clone_plain(d['duration']))

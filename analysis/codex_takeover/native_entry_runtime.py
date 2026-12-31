@@ -237,7 +237,12 @@ def shared_entry_binding(owner, entry, binding, context, flow=None):
             continuation = lease(entry, root, context['scope'], action_now(entry))
             index = continuation[1]['next_index'] if continuation else 0
             child, = manual['groups'][index]
-            return dict(binding, id=child, groups=effective_gcd_groups(entry.stage_row(root, child), []), martial=True)
+            extra = {}
+            if continuation and os.environ.get('TD_FAST_MOVEMENT') == '1':
+                # 天峰续段预输入容差：覆盖子段动作解锁到公共调息到期的衔接窗，避免2~5段被误拒。
+                from native_career_cast_bridge import TIANFENG_PRECAST_TOLERANCE
+                extra['precast_tolerance'] = TIANFENG_PRECAST_TOLERANCE
+            return dict(binding, id=child, groups=effective_gcd_groups(entry.stage_row(root, child), []), martial=True, **extra)
     from native_career_sequence import allows_recast
     recast = bool(groups) and allows_recast(entry, context['scope'], root)
     if root == 16113001 and os.environ.get('TD_FAST_MOVEMENT') == '1':
@@ -394,6 +399,7 @@ def shared_entry_binding(owner, entry, binding, context, flow=None):
 
 def check_shared_entry(summons, entry, binding, now):
     from native_career_cast_bridge import PRECAST_TOLERANCE
+    tol = binding.get('precast_tolerance', PRECAST_TOLERANCE)
     for group in binding['groups']:
         if group['factor'] <= 0:
             continue
@@ -409,7 +415,7 @@ def check_shared_entry(summons, entry, binding, now):
             total = record[1]
             interval, = struct.unpack('<f', struct.pack('<f', total * group['factor']))
             # 客户端预输入可略早送达；到期前容差内按到期受理。
-            if now + PRECAST_TOLERANCE + 1e-9 >= until + (interval - total) / 1000:
+            if now + tol + 1e-9 >= until + (interval - total) / 1000:
                 continue
         if record and summons.shared_group_sources.get((actor, group_id)) == (16103001, until, record[1]):
             raise ValueError('苍龙出水公共调息中')

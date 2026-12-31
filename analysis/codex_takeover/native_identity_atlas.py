@@ -138,6 +138,9 @@ class Atlas:
         q['packets'].append(build_cast_visual_probe(atlas(command['atlas_id'])['cast_skill_id'],self.h.mall.actor,0,routine=0))
         return self._save_quote(q,'atlas_start',command,inner)
     def poll_replies(self):
+        if not self.waiting:
+            raw=self.h.state['activities'].get('atlas')
+            if not raw or raw.get('pending') is None:return []
         now=int(self.h.clock())
         if self.waiting:
             wait=self.waiting

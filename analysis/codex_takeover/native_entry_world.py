@@ -4,8 +4,9 @@ Uses the same EntrySkills ledger as private instances. Original scalar reach
 and point collision follow the existing offline world policy; no nearest
 target, quest credit, loot or sibling-vector aggregate is introduced.
 """
-import copy,hashlib,math,os,time
+import hashlib,math,os,time
 from dataclasses import replace
+from native_career_state_patch import clone_plain
 from native_purchase_store import copy_store_draft
 from native_entry_skills import POLICY,damaging
 from native_entry_runtime import _metadata,air_rush_cost,checked_snapshot
@@ -91,7 +92,7 @@ def snapshot(w,request):
                     finally:service.manager.relations.grants.pop(grant.token)
             elif mob is None or position[3]!=mob['physical_position'][3] or math.dist(position[:3],mob['physical_position'][:3])>1600:
                 raise ValueError('绝命伞需要原根1600cm内同物理层的真实所选目标')
-    powers=copy.deepcopy(w.c.active[1].bag.effect_handler.powers);powers.update(w.store.state.powers)
+    powers=clone_plain(w.c.active[1].bag.effect_handler.powers);powers.update(w.store.state.powers)
     from native_common_skills import equipment_snapshot
     facts=getattr(w.c,'skill_facts',None)
     scope=(e.actor,w.map_id,w.scene,0)
@@ -99,7 +100,7 @@ def snapshot(w,request):
         target_is_player=False,distance=math.dist(position[:3],friend['position'][:3]if friend else mob['physical_position'][:3])if friend or mob else 0,
         position=position,wire_position=tuple(sample['position']),battle=bool(target),private=False,equipment=equipment_snapshot(w.store.state,now=w.store.wall_clock()),
         native_grounded=bool(facts and facts.grounded(scope,sample)),native_height=facts.height(scope,sample)if facts else None,
-        native_status=copy.deepcopy(sample.get('native_status',{})))
+        native_status=clone_plain(sample.get('native_status',{})))
     context['native_position_sequence']=sample.get('placement_sequence',0)
     from fashion_moon_rest import ROOT as MOON_REST
     if request.get('spell')==MOON_REST:context['moon_rest_sign_in_total']=w.store.state.welfare['total']
@@ -161,12 +162,13 @@ def authority(w,action,proposal):
     if not recast and w.clock()<w.cooldowns.get(cdkey,0):raise ValueError('cooldown')
     from native_career_cast_bridge import check_release_hold
     check_release_hold(e,w,sid,recast=recast)
-    changed=copy.deepcopy(proposal['costs']);proposed=copy_store_draft(w.store.state)
+    changed=clone_plain(proposal['costs'])
     for index in changed:
         if tuple(context['powers'].get(index,()))!=tuple(proposal.get('expected_powers',{}).get(index,())):
             raise ValueError('Entry public resource changed before commit')
-    current,maximum=changed.get(1,proposed.powers[1])
+    current,maximum=changed.get(1,w.store.state.powers[1])
     if current<mp:raise ValueError('insufficient_mp')
+    proposed=copy_store_draft(w.store.state)
     if mp and sid!=1103200:changed[1]=(current-mp,maximum)
     for index,pair in changed.items():
         if index in(0,1,4):proposed.powers[index]=tuple(pair)

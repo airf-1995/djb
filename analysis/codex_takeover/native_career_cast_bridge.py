@@ -11,7 +11,7 @@ from native_career_mechanic_dispatch import Builder,module
 from native_career_mechanic_state import copy_transient_state,profile_fingerprint
 from native_career_mechanic_facts import augment
 from native_career_target_registry import bind
-from native_career_state_patch import _serialized_hash
+from native_career_state_patch import _serialized_hash, clone_plain as _clone_plain, _rs_hash_py_graph
 from native_purchase_store import copy_store_draft
 import native_career_sequence as sequence
 import native_career_action_owner as actions
@@ -24,6 +24,8 @@ INTERRUPT_ROOTS=frozenset((1101700,1101800,1103200,1106001))
 REPEAT_DEBOUNCE=.05
 # 客户端预输入容差：公共调息到期前略早送达的输入仍按到期受理（收紧至 30ms 对齐小爱实测，防止短 GCD 技被提前 150ms 抢跑打断）。
 PRECAST_TOLERANCE=.03
+# 天峰五云剑16101001实时连招续段预输入容差170ms，覆盖TIANFENG_FAST_BIND_MS到子段GCD的73~167ms衔接窗，避免2~5段误拒。
+TIANFENG_PRECAST_TOLERANCE=.17
 
 
 def enabled(e,root):
@@ -55,7 +57,9 @@ def check_release_hold(e,owner,root,*,recast=False):
     if root in ROLLS or root in INTERRUPT_ROOTS:return
     from native_career_action_read import now as action_now
     if root==18101001:check_dafa_repeat(e)
-    tol=PRECAST_TOLERANCE if os.environ.get('TD_FAST_MOVEMENT')=='1' else 0.
+    if os.environ.get('TD_FAST_MOVEMENT')=='1':
+        tol=TIANFENG_PRECAST_TOLERANCE if root==16101001 else PRECAST_TOLERANCE
+    else:tol=0.
     if root==16105001 and action_now(e)+tol+1e-6<getattr(e,'_yuntai_repeat_at',0.):
         raise ValueError('offline_action_hold')
     pending=e.pending
@@ -124,12 +128,12 @@ def _payload(p):
     # Reuse the canonical seal only while the exact detached payload still matches.
     if p.payload_snapshot and _serialized_hash(fields)==p.payload_snapshot[0]:
         return p.payload_snapshot[1]
-    return _hash(fields)
+    return _rs_hash_py_graph(fields) if _rs_hash_py_graph is not None else _hash(fields)
 
 
 def _resource_facts(e,state,context,root):
     """Name real existing owners; unknown coefficients are not made up here."""
-    out=copy.deepcopy(context)
+    out=_clone_plain(context)
     from native_career_motion_bridge import capability_facts
     out=capability_facts(e._career_cast_owner,e,out)
     from native_gaibang_zuiyin import cast_facts as gaibang_zuiyin_facts
@@ -209,8 +213,8 @@ def plan(e,root,flow,direction,context):
         base['costs'].pop(index,None);legacy[index]=tuple(facts['powers'][index])
     # These facts mean a quoted original fee in this same transaction, not a
     # previously paid cast and never an independent discount permission.
-    mechanic_context=copy.deepcopy(facts);mechanic_context['powers']=legacy
-    mechanic_context['_career_original_powers_before']=copy.deepcopy(facts['powers'])
+    mechanic_context=_clone_plain(facts);mechanic_context['powers']=legacy
+    mechanic_context['_career_original_powers_before']=_clone_plain(facts['powers'])
     mechanic_context['paid_costs']={i:max(0,pair[0]-legacy[i][0])for i,pair in facts['powers'].items()}
     if root==17103001:mechanic_context['bianfu_operation']=facts['bianfu_operation']
     builder=Builder(e.profile,state,mechanic_context)
@@ -240,10 +244,12 @@ def plan(e,root,flow,direction,context):
     serial=base.get('_career_base_serial_after',e.serial)
     seq=base.get('_career_sequence')
     if seq is not None:serial=seq.after_serial
+    state_hash=_rs_hash_py_graph(base['state']) if _rs_hash_py_graph is not None else _hash(base['state'])
     draft=Cast(_SEAL,owner,e,tuple(context['scope']),profile_fingerprint(e.profile),
-        copy_transient_state(e.state),e.scope,e.generation,e.serial,copy.deepcopy(context),
-        mechanic_context,batch,serial,copy.deepcopy(base['costs']),layers,_hash(base['state']),'')
-    fields=_payload_fields(draft);signature=_hash(fields)
+        copy_transient_state(e.state),e.scope,e.generation,e.serial,_clone_plain(context),
+        mechanic_context,batch,serial,_clone_plain(base['costs']),layers,state_hash,'')
+    fields=_payload_fields(draft)
+    signature=_rs_hash_py_graph(fields) if _rs_hash_py_graph is not None else _hash(fields)
     draft=replace(draft,payload_sha256=signature,payload_snapshot=(_serialized_hash(fields),signature))
     base['_career_cast']=draft
     return base
@@ -274,7 +280,8 @@ def validate_plan(e,proposal,context):
     from native_tianxiang_fusion import validate_cast as validate_tianxiang_fusion
     validate_tianxiang_fusion(p.owner,e,p.mechanic_context)
     if p.layers is not None:
-        if _hash(proposal['state'])!=p.planned_state_sha256:raise ValueError('Description prepared layer state changed')
+        cur_state_hash=_rs_hash_py_graph(proposal['state']) if _rs_hash_py_graph is not None else _hash(proposal['state'])
+        if cur_state_hash!=p.planned_state_sha256:raise ValueError('Description prepared layer state changed')
         from native_tianxiang_layer_owner import validate
         validate(p.layers,e,p.layers.before_state,p.mechanic_context)
     sequence.validate(e,proposal,context)
@@ -306,7 +313,7 @@ def prepare_commit(owner,e,proposal,context,store_draft,changes,*,bianfu=None,in
     p=validate_plan(e,proposal,context)
     if p is None:return None
     if p.owner is not owner:raise ValueError('Description original Store owner changed')
-    qctx=copy.deepcopy(p.mechanic_context)
+    qctx=_clone_plain(p.mechanic_context)
     if proposal.get('_career_sequence') is not None and any(a.get('until_sequence_end')or a.get('until_phase_end')for a in p.batch.actions):
         from native_career_sequence_immunity import schedule as immunity_schedule
         qctx['_career_immunity_schedule']=immunity_schedule(e,proposal,context)

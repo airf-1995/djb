@@ -795,6 +795,28 @@ class TestJubaopenAndJingui(unittest.TestCase):
         self.assertEqual(ok_slots[1][:2], (2, 500))
         self.assertEqual(sum(it.count for it in self.store.state.items if it.template_id == 151401), 239)
 
+        # 5. Rapid click sending stale expected_growth=1 while server is already at growth=2 succeeds smoothly (2->3)
+        pkts_rapid = cult.handle_request(0x4580, _req(0x4580, self.actor, struct.pack('>iii', 1, 1, 1), seq=103))
+        b_rapid = self._find_pkt(pkts_rapid, 0x4581)
+        self.assertEqual(struct.unpack_from('>iiiB', b_rapid, 0), (0, 1, 1, 1))
+        rapid_slots = [struct.unpack_from('>iIi', b_rapid, 13 + i * 12) for i in range(5)]
+        self.assertEqual(rapid_slots[1][:2], (3, 500))
+        self.assertEqual(sum(it.count for it in self.store.state.items if it.template_id == 151401), 14)
+
+        # 6. Genuine failure (insufficient 151401: 14 < 225) returns error=-120008 WITH real growth=3 (never wiped to 0)
+        pkts_nomat = cult.handle_request(0x4580, _req(0x4580, self.actor, struct.pack('>iii', 1, 1, 3), seq=104))
+        b_nomat = self._find_pkt(pkts_nomat, 0x4581)
+        self.assertEqual(struct.unpack_from('>iiiB', b_nomat, 0), (-120008, 1, 1, 0))
+        nomat_slots = [struct.unpack_from('>iIi', b_nomat, 13 + i * 12) for i in range(5)]
+        self.assertEqual(nomat_slots[1][:2], (3, 500))
+
+        # 7. Out-of-range future expected_growth=99 rejects AND still preserves real growth=3 in 0x4581
+        pkts_bad = cult.handle_request(0x4580, _req(0x4580, self.actor, struct.pack('>iii', 1, 1, 99), seq=105))
+        b_bad = self._find_pkt(pkts_bad, 0x4581)
+        self.assertEqual(struct.unpack_from('>iiiB', b_bad, 0), (-120008, 1, 1, 0))
+        bad_slots = [struct.unpack_from('>iIi', b_bad, 13 + i * 12) for i in range(5)]
+        self.assertEqual(bad_slots[1][:2], (3, 500))
+
 
 if __name__ == '__main__':
     unittest.main()

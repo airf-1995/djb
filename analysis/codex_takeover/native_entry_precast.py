@@ -135,11 +135,12 @@ def prepare(controller, root, row, state, context, *, serial=None, prepared_keys
     clone = copy.copy(controller)
     clone.clock = lambda: now
     clone.serial = serial
-    before = copy.deepcopy(state); before_context = copy.deepcopy(context)
-    proposed = copy.deepcopy(state); proposed_context = copy.deepcopy(context)
+    from native_career_state_patch import clone_plain
+    before = clone_plain(state); before_context = clone_plain(context)
+    proposed = clone_plain(state); proposed_context = clone_plain(context)
     active = []; diagnostics = []; complete = True; stage = {}
     for number, frame in enumerate(callback.get('frames', ())):
-        provenance = copy.deepcopy(frame.get('_knack_source'))
+        provenance = clone_plain(frame.get('_knack_source'))
         try:
             enabled = clone.condition(frame.get('conditions', ()), before, before_context)
         except ValueError as error:

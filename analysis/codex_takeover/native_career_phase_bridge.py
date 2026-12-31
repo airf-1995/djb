@@ -30,7 +30,8 @@ def enabled(e,phase):
 def working_controller(e,phase):
     common_motion = phase['kind']=='default' and (phase['root'] in ROLLS or phase['root'] in JUMP_STAGES)
     if not common_motion and not enabled(e,phase)and not phase.get('literal_book_anchor'):return e
-    clone=copy.copy(e);clone.state=copy.deepcopy(e.state);clone.serial=e.serial
+    from native_career_state_patch import clone_plain
+    clone=copy.copy(e);clone.state=clone_plain(e.state);clone.serial=e.serial
     return clone
 
 
@@ -72,7 +73,8 @@ def prepare(owner,e,phase,row,context,state,changes,*,builder=None,rng=None,fact
         allowed={'target_count','target_player_count','player_target_count','target_count_origin','sequence_complete','complete_hit',
                  'primary_area_geometry','defer_guixuan_single','defer_feiyan_immunity'}
         if set(fact_overrides)-allowed:raise ValueError('Unknown actual primary target-set facts')
-        facts.update(copy.deepcopy(fact_overrides))
+        from native_career_state_patch import clone_plain
+        facts.update(clone_plain(fact_overrides))
     from native_career_phase_sources import resolution
     damage_leaves,_=resolution(e,row)
     if len(damage_leaves)>1:raise ValueError('Description actual multi-Logic damage leaves require their own issued-stage owner')
@@ -495,7 +497,8 @@ def finish(p,state,context,primary,changes,store_draft,*,world_draft=None,alloca
     routed=[a for a in batch.actions if not(a['kind']=='combat_stat_modifier'
         and 'seconds'not in a and 'duration'not in a and(a.get('exact_component_only')is True
         or a.get('passive_skill')in e.profile.get('skills',())))]
-    qctx=copy.deepcopy(p.facts);qctx.update(store_draft=proposed,
+    from native_career_state_patch import clone_plain
+    qctx=clone_plain(p.facts);qctx.update(store_draft=proposed,
         _career_original_rng_after=p.rng.getstate(),_career_allocator_start=allocator_start if allocator_start is not None else e.serial)
     if jiuchi is not None:qctx['_jiuchi_combat']=jiuchi
     qctx['powers']=dict(combined)
@@ -779,7 +782,8 @@ def installed(prepared):
         unexecuted=unexecuted,motion_issued=prepared.motion is not None,
         motion_receipt=prepared.motion.proposal.receipt if prepared.motion is not None else None,
         policy='offline-description-real-issued-phase-v1')
-    return dict(state=copy.deepcopy(e.state),world=result['after_world_state'],quotes=list(result['quotes']),
+    from native_career_state_patch import clone_plain
+    return dict(state=clone_plain(e.state),world=result['after_world_state'],quotes=list(result['quotes']),
         packets=packets,changes=prepared.changes,motion_cancelled=motion_cancelled)
 
 

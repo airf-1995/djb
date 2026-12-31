@@ -172,7 +172,9 @@ def facts(e,context,*,state=None):
 
 def clean_state(e,state,context):
  """Existing Tick's detached draft can retire invalid/positive-DP state."""
- out=copy.deepcopy(state)
+ if not state.get('status',{}).get(KEY):return state
+ from native_career_state_patch import clone_plain
+ out=clone_plain(state)
  if out.get('status',{}).get(KEY)and _live(e,out,context)is None:
   out['status'].pop(KEY,None)
  return out

@@ -10,7 +10,7 @@ from dataclasses import dataclass,replace,asdict
 from collections import OrderedDict
 import copy,hashlib,math,os,pickle
 import native_career_effects as effects
-from native_career_state_patch import make,apply,validate_native_instances,_freeze,_serialized_hash
+from native_career_state_patch import make,apply,validate_native_instances,_freeze,_serialized_hash,clone_plain as _clone_plain,_rs_hash_py_graph
 from native_career_target_registry import bind as bind_registry,selected,validate as validate_target,point
 from native_career_mechanic_state import profile_fingerprint
 from native_dungeon_damage import player_from_profile,npc_from_node,_resolve,_raw_node,DamageRejected,POLICY
@@ -26,7 +26,9 @@ _SEAL=object();DAMAGE=frozenset(('counter_attack','followup_damage','owned_perio
 class DeferredAction(ValueError):pass
 class StaleOwnerPosition(ValueError):pass
 def _hash(v):return hashlib.sha256(repr(_freeze(v)).encode('utf8')).hexdigest()
-def _profile_stamp(profile):return _hash(dict(identity=profile_fingerprint(profile),fight=profile.get('fight'),branches=profile.get('branches')))
+def _profile_stamp(profile):
+    data=dict(identity=profile_fingerprint(profile),fight=profile.get('fight'),branches=profile.get('branches'))
+    return _rs_hash_py_graph(data) if _rs_hash_py_graph is not None else _hash(data)
 def _view(s):
     # Ephemeral read-only inputs; make() only reads and apply() detaches its result.
     return dict(powers=s.powers,travel=s.travel,world_experience=s.world_experience,
@@ -243,10 +245,11 @@ def _fingerprint(p):
     fields=_payload_fields(p)
     if (p.payload_snapshot and p.payload_sha256==p.payload_snapshot[1]
         and _serialized_hash(fields)==p.payload_snapshot[0]):return p.payload_snapshot[1]
-    return _hash(fields)
+    return _rs_hash_py_graph(fields) if _rs_hash_py_graph is not None else _hash(fields)
 
 def _seal_proposal(p):
-    fields=_payload_fields(p);signature=_hash(fields)
+    fields=_payload_fields(p)
+    signature=_rs_hash_py_graph(fields) if _rs_hash_py_graph is not None else _hash(fields)
     return replace(p,payload_sha256=signature,payload_snapshot=(_serialized_hash(fields),signature))
 
 def _bianfu_fingerprint(b):
@@ -454,7 +457,7 @@ def prepare_actions(owner,controller,actions,state,context,registry=None,cooldow
     state,primitive_actions=sequence_immunity(controller,primitive_actions,state,context)
     primitive=effects.prepare(controller,primitive_actions,state,context,registry=registry,cooldowns=cooldowns,
         allocator_start=context.get('_career_allocator_start'),cooldown_base=context.get('_career_initial_cooldowns'))
-    transient=copy.deepcopy(primitive.state);ledger=transient.setdefault('status',{}).setdefault('career_action_receipts',[])
+    transient=_clone_plain(primitive.state);ledger=transient.setdefault('status',{}).setdefault('career_action_receipts',[])
     before_store=copy_store_draft(owner.store.state)
     # 传入的 store_draft 与已保存 Store 内容一致时，before_store 就是同一份基线，
     # 无需再拷一次；内容不同的草稿（含私有修订）仍按原路径独立分离。
@@ -472,11 +475,19 @@ def prepare_actions(owner,controller,actions,state,context,registry=None,cooldow
     if type(jiuchi)is HeloumingyueCombat and context.get('_heloumingyue_hit')is not None:
         jiuchi.authorize_incoming(context['_heloumingyue_hit'])
     jiuchi_pending=False;jiuchi_key=None;jiuchi_plans=[]
-    original_world=None if registry.private else copy.deepcopy(owner.state)
-    after_world=copy.deepcopy(context.get('world_draft',original_world))
+    has_world_mut_actions=any(type(a)is dict and a.get('kind') in DAMAGE for a in actions)
+    original_world=None if registry.private else _clone_plain(owner.state)
+    if registry.private:
+        after_world=None
+    elif 'world_draft' in context and context['world_draft'] is not None:
+        after_world=_clone_plain(context['world_draft'])
+    elif has_world_mut_actions:
+        after_world=_clone_plain(original_world)
+    else:
+        after_world=original_world
     if not registry.private and _context(after_world)!=_context(owner.state):raise ValueError('Prepared public world scope changed')
     targets={p.target.actor:p.target for p in primitive.targets}
-    private_nodes={a:copy.deepcopy(t.before)for a,t in targets.items()}if registry.private else{}
+    private_nodes={a:_clone_plain(t.before)for a,t in targets.items()}if registry.private else{}
     quotes=[];packets=[];deferred=[dict(a,executed=False)for a in primitive.deferred];applied=list(primitive.applied);deaths=[];powers={}
     shared_cast_quotes=[]
     rng_before=None;rng_after=None;rng=None
@@ -742,7 +753,7 @@ def prepare_actions(owner,controller,actions,state,context,registry=None,cooldow
     if not registry.private:
         from world_experience_state import capture
         capture(owner,after_store,after_world)
-    p=ActionsProposal(_SEAL,object(),owner,controller,registry,scope,copy.deepcopy(controller.state),transient,primitive,before_store,store_patch_base,after_store,
+    p=ActionsProposal(_SEAL,object(),owner,controller,registry,scope,_clone_plain(controller.state),transient,primitive,before_store,store_patch_base,after_store,
         original_world,after_world,tuple(targets.values()),tuple((a,n)for a,n in private_nodes.items()),tuple(quotes),tuple(packets),tuple(deferred),
         tuple(applied),tuple(deaths),tuple(sorted(powers.items())),rng_before,rng_after,position,controller.generation,_profile_stamp(controller.profile),'')
     from native_career_event_read import get
@@ -964,7 +975,9 @@ def with_owner_rng(p,draft):
     return _seal_proposal(result)
 def _validate_store_content(p,draft,death_owner_prepared):
     if type(draft)is not type(p.before_store):raise ValueError('Original action Store draft type changed')
-    if apply(_view(draft),make(_view(p.store_patch_base),_view(p.after_store_state)))!=_view(draft):raise ValueError('Career action exact touched Store state not committed/prepared')
+    if p.store_patch_base is not p.after_store_state:
+        patch=make(_view(p.store_patch_base),_view(p.after_store_state))
+        if patch.operations and apply(_view(draft),patch)!=_view(draft):raise ValueError('Career action exact touched Store state not committed/prepared')
     required={d['receipt']for d in p.death_requests if d['private']}
     if not required<=set(death_owner_prepared):raise ValueError('Private death/reward must be prepared by existing owner before Store')
     dead=set((draft.travel.get('instance')or{}).get('dead',()))
@@ -1111,7 +1124,7 @@ def install_after_store(p,*,cooldowns=None,merge=True,committed_store=None,death
     _validate_store_content(p,committed_store,death_owner_prepared)
     from native_dungeon_combat import validate as validate_jiuchi
     validate_jiuchi(p.jiuchi,committed_store,after_store=True)
-    world=copy.deepcopy(p.after_world_state);nodes=({a:copy.deepcopy(n)for a,n in p.private_nodes}if p.registry.private else world['mobs'])
+    world=_clone_plain(p.after_world_state);nodes=({a:_clone_plain(n)for a,n in p.private_nodes}if p.registry.private else world['mobs'])
     approved={actor:after for actor,before,after in p.expected_external_targets}
     for b in p.external_bianfu:
         if b.key not in getattr(p.controller,'_bianfu_local_applied',{}):raise ValueError('Approved same-transaction BF must install before Action owner')
@@ -1124,7 +1137,7 @@ def install_after_store(p,*,cooldowns=None,merge=True,committed_store=None,death
         identity=(type(live)is SharedNpcTarget and type(t)is SharedNpcTarget and live.member is t.member
             if type(t)is SharedNpcTarget else live.node is t.node)
         if not identity or live.generation!=t.generation or live.before!=expected:raise ValueError('Post-Store actual target graph differs from exact approved external state')
-    merged=_merge_validated_state(p,p.controller.state)if merge else copy.deepcopy(p.state)
+    merged=_merge_validated_state(p,p.controller.state)if merge else _clone_plain(p.state)
     from native_career_counter_motion import settle_after_store as settle_counter_retreat
     packets=settle_counter_retreat(p,merged)
     primitive=p.primitive

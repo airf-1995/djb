@@ -31,7 +31,7 @@ def xinfa_quote(role,progress,request,now):
     if request['mid'] in ld.REQUESTS:return ld.quote(role,progress,request,now)
     return xq.quote(role,progress,request,now)
 
-def xinfa_failure(request,error):
+def xinfa_failure(request,error,progress=None,jingmai_progress=None):
     code=-120008;mid=request['mid']
     if mid in ld.REQUESTS:
         return ld.failure_response(request,code)
@@ -48,7 +48,7 @@ def xinfa_failure(request,error):
         from xinfa_tengxin_protocol import tengxin_response
         return tengxin_response(request['position'],request['item_id'],error=code)
     if mid==0x45ab:
-        packet=xp.info({})
+        packet=xp.info(progress or {},jingmai_progress)
         return packet[:12]+code.to_bytes(4,'big',signed=True)+packet[16:]
     if mid in cp.REQUESTS:
         import canpian_protocol as wire
@@ -74,10 +74,10 @@ def xinfa_failure(request,error):
     if mid==0x457e:return xp.combine_scroll_response(request['item_id'],0,code)
     if mid==0x4580:
         from xinfa_slot_growth import upgrade_response
-        return upgrade_response(request['slot'],request['mode'],False,{},error=code)
+        return upgrade_response(request['slot'],request['mode'],False,progress or {},jingmai_progress,error=code)
     if mid==0x4582:
         from xinfa_slot_growth import info_response
-        return info_response({})
+        return info_response(progress or {},jingmai_progress)
     if mid==0x4572:return xp.yanxi_response(request['position'],request['node'],code)
     if mid==0x4574:return xp.yanxi_break_response(request['position'],0,code)
     return []

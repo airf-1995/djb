@@ -128,7 +128,8 @@ def augment(owner,e,context,*,row=None,event_modifiers=None,incoming_source=None
   if(type(row)is not dict or root not in e.profile.get('skills',())
      or not (_reachable(e,root,row.get('id')) or owns_cancel_phase(e,out,row))):
    raise ValueError('Effective row must belong to actual learned root closure')
-  out['effective_row']=copy.deepcopy(row)
+  from native_career_state_patch import clone_plain
+  out['effective_row']=clone_plain(row)
   from native_career_phase_sources import resolution
   leaves,_=resolution(e,row)
   if len(leaves)>1:raise ValueError('Actual skill alias needs single original damage leaf')

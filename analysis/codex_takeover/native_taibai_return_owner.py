@@ -150,7 +150,10 @@ def _near_forward_endpoint(s,native):
 
 def prepare_tick(e,state,context,store_draft):
  if not enabled(e):return state,None
- out=copy.deepcopy(state);records=out.setdefault('status',{}).setdefault(KEY,{})
+ _st=state.get('status')
+ if _st is not None and KEY in _st and not _st[KEY]:return state,None
+ from native_career_state_patch import clone_plain
+ out=clone_plain(state);records=out.setdefault('status',{}).setdefault(KEY,{})
  for key,r in list(records.items()):
   try:s=_cast(e,context)
   except(ValueError,KeyError):records.pop(key,None);continue

@@ -9,7 +9,8 @@ No Store, packet, actor, resource cost, native call, timer or file writer.
 from functools import lru_cache
 from dataclasses import replace
 from pathlib import Path
-import copy,hashlib,json,math
+import hashlib,json,math
+from native_career_state_patch import clone_plain
 
 POLICY='offline-source-qualified-current-description-overrides-v1'
 EVIDENCE=Path(__file__).resolve().parent/'static/skill_semantics/description_override_evidence.json'
@@ -63,25 +64,25 @@ def field_decision(profile,row,definition,field):
   if field in rule['suppressed_fields']:
    return dict(allow=False,policy=POLICY,row_id=rule['row_id'],group_id=rule['group_id'],field=field,
     source_root=rule['root'],server_owner=rule['server_owner'],original_payload_known=field not in(9,72),
-    original_source=copy.deepcopy(rule['source_rows']),current_contract=copy.deepcopy(rule['current_contract']))
+    original_source=clone_plain(rule['source_rows']),current_contract=clone_plain(rule['current_contract']))
  return dict(allow=True,reason='no_exact_current_description_conflict')
 
 def filter_scalar_operations(profile,row,operations):
  """Same filter for exact scalar projection; retain all unrelated operands."""
  from native_knack_semantics import resources
- if not enabled(profile):return dict(operations=copy.deepcopy(operations),suppressed=[])
+ if not enabled(profile):return dict(operations=clone_plain(operations),suppressed=[])
  kept=[];suppressed=[];definitions=resources()['catalog']['definitions']
  for op in operations:
   did=op.get('row_id');d=definitions.get(str(did))
   decision=field_decision(profile,row,d,op.get('field'))if d else dict(allow=True)
-  if decision['allow']:kept.append(copy.deepcopy(op));continue
+  if decision['allow']:kept.append(clone_plain(op));continue
   if op.get('group_id')!=decision['group_id']:raise ValueError('Override scalar selected source group changed')
   from native_career_enhancements import FIELD_PREFIX
   rule=next(r for r in _for(profile,row,did)if op['field']in r['suppressed_fields'])
   value=rule['legacy_cd']if op['field']==64 else rule['legacy_prefix_numeric'][FIELD_PREFIX[op['field']]]
   if op.get('operation')!=('add','multiply','replace')[rule['type']]or op.get('value')!=value:
    raise ValueError('Override scalar operand differs from retained physical source')
-  suppressed.append(dict(operation=copy.deepcopy(op),decision=decision))
+  suppressed.append(dict(operation=clone_plain(op),decision=decision))
  return dict(operations=kept,suppressed=suppressed)
 
 def filter_frames(profile,row,function,frames):
@@ -89,18 +90,18 @@ def filter_frames(profile,row,function,frames):
 
  No source annotation means a base/other owner frame and is preserved.
  """
- if not enabled(profile):return dict(frames=copy.deepcopy(frames),suppressed=[])
+ if not enabled(profile):return dict(frames=clone_plain(frames),suppressed=[])
  kept=[];suppressed=[]
  for frame in frames:
   src=frame.get('_knack_source')
-  if not src:kept.append(copy.deepcopy(frame));continue
+  if not src:kept.append(clone_plain(frame));continue
   rule=next((r for r in _for(profile,row,src.get('row_id'))if src.get('field')in r['suppressed_fields']),None)
-  if rule is None:kept.append(copy.deepcopy(frame));continue
+  if rule is None:kept.append(clone_plain(frame));continue
   if src.get('group_id')!=rule['group_id']or FUNCTION_FIELDS.get(src.get('field'))!=function:raise ValueError('Override frame selected source field/group changed')
   original=next((f for f in rule['legacy_frames']if f['field']==src['field']and f['index']==src.get('frame_index')),None)
   snapshot={k:frame[k]for k in('index','conditions','operations')}
   if original is None or frame['index']!=src.get('frame_index')or _sha(snapshot)!=original['sha256']:raise ValueError('Override original frame guards/operations changed')
-  suppressed.append(dict(source=copy.deepcopy(src),frame=copy.deepcopy(original),source_root=rule['root'],server_owner=rule['server_owner']))
+  suppressed.append(dict(source=clone_plain(src),frame=clone_plain(original),source_root=rule['root'],server_owner=rule['server_owner']))
  return dict(frames=kept,suppressed=suppressed)
 
 def project_effective_row(profile,row):
@@ -110,12 +111,12 @@ def project_effective_row(profile,row):
  only CD64 from the retained original CD baseline and removes exact sourced
  callback frames. Damage/cast/range words and selection are never restored.
  """
- out=copy.deepcopy(row);previous=out.get('_description_overrides')
+ out=clone_plain(row);previous=out.get('_description_overrides')
  selection=list(profile.get('_knack_deco_groups',()))
  if previous and(previous.get('selected_groups')!=selection or not enabled(profile)):
   raise ValueError('Description projected row requires original owner recomposition after gate/selection change')
  if not enabled(profile):return out
- rules=_for(profile,out);removed=copy.deepcopy(previous.get('suppressed',[]))if previous else[]
+ rules=_for(profile,out);removed=clone_plain(previous.get('suppressed',[]))if previous else[]
  if not rules:return out
  from native_knack_semantics import selected
  from native_career_enhancements import apply_scalar
@@ -186,19 +187,19 @@ def wire_decorator_filter(profile,*,implemented_owners=()):
  unknown. Entire physical rows are withheld only after all listed current
  and collateral-field owners have been explicitly supplied by the caller.
  """
- ids=copy.deepcopy(profile.get('deco_ids',[]))
+ ids=clone_plain(profile.get('deco_ids',[]))
  rules=_rules(profile);removed=[];required=set();known=set(implemented_owners)
  for rule in rules:
   required.update(rule['required_owners'])
   removed.append(dict(row_id=rule['row_id'],group_id=rule['group_id'],source_root=rule['root'],
-   whole_physical_row_fields=copy.deepcopy(rule['fields']),suppressed_fields=copy.deepcopy(rule['suppressed_fields']),
-   collateral_fields=copy.deepcopy(rule['wire_collateral_fields']),legacy_frames=copy.deepcopy(rule['legacy_frames']),
-   legacy_cd=rule['legacy_cd'],legacy_tips=rule['legacy_tips'],current_contract=copy.deepcopy(rule['current_contract']),
-   field72_payload=rule['legacy_field72_payload'],source_rows=copy.deepcopy(rule['source_rows']),required_owners=list(rule['required_owners'])))
+   whole_physical_row_fields=clone_plain(rule['fields']),suppressed_fields=clone_plain(rule['suppressed_fields']),
+   collateral_fields=clone_plain(rule['wire_collateral_fields']),legacy_frames=clone_plain(rule['legacy_frames']),
+   legacy_cd=rule['legacy_cd'],legacy_tips=rule['legacy_tips'],current_contract=clone_plain(rule['current_contract']),
+   field72_payload=rule['legacy_field72_payload'],source_rows=clone_plain(rule['source_rows']),required_owners=list(rule['required_owners'])))
  remove={r['row_id']for r in rules};candidate=[did for did in ids if did not in remove]
  missing=sorted(required-known)
  return dict(policy=POLICY,effective_ids=candidate,original_ids=ids,removed=removed,
   ready=not missing,missing_owners=missing,required_owners=sorted(required),gate=enabled(profile),
   selection_changed=False,field72_parsed=False)
 
-def source_report(profile):return copy.deepcopy(_rules(profile))
+def source_report(profile):return clone_plain(_rules(profile))

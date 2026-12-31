@@ -12,10 +12,13 @@ import hashlib
 import json
 import marshal
 import math
+import os
 import pickle
 
 NAMESPACE='career_semantics'
 POLICY='description-bound-career-transaction-v1'
+_NS_BLOB_CACHE={}
+_PROFILE_FP_HASH_CACHE={}
 
 
 def _blob(value):
@@ -23,8 +26,9 @@ def _blob(value):
 
 
 def copy_transient_state(state):
-    """Detach in-memory Entry state while preserving aliases within the draft."""
-    return pickle.loads(pickle.dumps(state,protocol=5))
+    """Detach in-memory Entry state."""
+    from native_career_state_patch import clone_plain
+    return clone_plain(state)
 
 
 @lru_cache(maxsize=32)
@@ -35,6 +39,15 @@ def _namespace_blob(snapshot):
 def namespace_blob(namespace):
     # The same ledger is checked several times between hit events. Key the
     # canonical JSON by its current contents so in-place edits are visible.
+    from native_career_state_patch import _rs_hash_py_graph
+    if _rs_hash_py_graph is not None:
+        key=_rs_hash_py_graph(namespace)
+        cached=_NS_BLOB_CACHE.get(key)
+        if cached is not None:return cached
+        blob=_blob(namespace)
+        if len(_NS_BLOB_CACHE)>=64:_NS_BLOB_CACHE.clear()
+        _NS_BLOB_CACHE[key]=blob
+        return blob
     return _namespace_blob(marshal.dumps(namespace,2))
 
 
@@ -62,6 +75,15 @@ def profile_fingerprint(profile):
         fields['_manor_imprint_selection']=profile['_manor_imprint_selection']
     # Snapshot the selected values on every validation so in-place changes
     # cannot reuse the earlier canonical digest.
+    from native_career_state_patch import _rs_hash_py_graph
+    if _rs_hash_py_graph is not None:
+        key=_rs_hash_py_graph(fields)
+        cached=_PROFILE_FP_HASH_CACHE.get(key)
+        if cached is not None:return cached
+        digest=hashlib.sha256(_blob(fields).encode('utf8')).hexdigest()
+        if len(_PROFILE_FP_HASH_CACHE)>=64:_PROFILE_FP_HASH_CACHE.clear()
+        _PROFILE_FP_HASH_CACHE[key]=digest
+        return digest
     return _profile_digest(marshal.dumps(fields,2))
 
 

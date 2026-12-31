@@ -16,7 +16,7 @@ import math
 import os
 import types
 from native_career_mechanic_state import MechanicPlan,NAMESPACE,copy_transient_state,profile_fingerprint
-from native_career_state_patch import _serialized_hash
+from native_career_state_patch import _serialized_hash, clone_plain as _clone_plain, _rs_hash_py_graph
 from native_skill_cooldowns import binding,build_skill_cooldown
 from native_entry_skills import duration,damaging,args,RESOURCE_INDEX
 from skill_phase_policy import POSTPONE_MS,POSTPONE_OPEN_ROUTINE
@@ -130,7 +130,7 @@ def _lease(e,root,scope,now,namespace,*,require_current_scope=True,for_ui=False)
         if tag=='fengling'and not row.get('zone_remaining'):continue
         if tag=='shouzhong_array'and(row.get('early_used')is True or now>=row['ready_at']):continue
         if tag=='tiandi'and row.get('second_used')is True:continue
-        return tag,dict(copy.deepcopy(row),until=until)
+        return tag,dict(_clone_plain(row),until=until)
     return None
 
 def allows_recast(e,scope,root):
@@ -161,14 +161,14 @@ def _selection_row(e,row,root):
     if isinstance(row.get('selection'),dict):return row
     sid=row['id'];captured=e.rows.get(sid,{}).get('selection')
     if isinstance(captured,dict):
-        row['selection']=copy.deepcopy(captured)
+        row['selection']=_clone_plain(captured)
         row['_career_restored_captured_selection']=dict(source_sha256=_sha(captured),
             reason='current_prefix_None_does_not_override_captured_full_selection')
         return row
     if e.profile.get('branches',{}).get(root)==sid:
         parent=e.row(root).get('selection')
         if not isinstance(parent,dict):raise ValueError('Retained original root selection unavailable')
-        row['selection']=copy.deepcopy(parent)
+        row['selection']=_clone_plain(parent)
         row['_career_inherited_selection']=dict(from_root=root,child_source_missing=True,
             policy='offline_retained_root_selection_for_audited_legacy_branch')
         return row
@@ -193,11 +193,11 @@ def base_plan(e,spell,flow,direction,context,*,mechanic=None):
     to avoid recursive wrapper calls. Root guards are source-qualified above.
     """
     if not enabled(e,spell)or not e.handles(spell)or spell not in e.profile.get('skills',()):raise ValueError('Learned principal sequence root required')
-    clone=copy.copy(e);clone.state=copy_transient_state(e.state);clone.pending=copy.deepcopy(e.pending)
+    clone=copy.copy(e);clone.state=copy_transient_state(e.state);clone.pending=_clone_plain(e.pending)
     clone._career_mirror_source=e
     clone.rows=dict(e.rows)
     entries=e.data['entries'].copy()
-    entries[spell]=copy.deepcopy(entries[spell])
+    entries[spell]=_clone_plain(entries[spell])
     clone.data=dict(e.data,entries=entries)
     from native_zhenwu_shouzhong_swords import configure as configure_swords, finish as finish_swords, ROOT as SWORDS
     sword=configure_swords(e,clone,spell,context)
@@ -205,7 +205,7 @@ def base_plan(e,spell,flow,direction,context,*,mechanic=None):
     if legacy:
         branch=meta.get('original_branch')
         if branch is not None:
-            row=copy.deepcopy(e.row(spell))
+            row=_clone_plain(e.row(spell))
             if branch!=e.profile.get('branches',{}).get(spell)or branch not in e.rows:raise ValueError('Original normal branch missing')
             child=e.row(branch)
             if row.get('behaviorID')or not child.get('behaviorID'):raise ValueError('Audited normal entry/branch behavior changed')
@@ -270,7 +270,7 @@ def base_plan(e,spell,flow,direction,context,*,mechanic=None):
         return row
     clone.row=types.MethodType(filtered,clone)
     method=getattr(clone,'_description_legacy_plan',clone.plan)
-    plan=method(spell,flow,direction,copy.deepcopy(context));plan['_career_base_serial_after']=clone.serial
+    plan=method(spell,flow,direction,_clone_plain(context));plan['_career_base_serial_after']=clone.serial
     if sword:finish_swords(e,clone,plan,context)
     if legacy:
         plan['mode']='description_legacy';plan['description_legacy']=True
@@ -367,13 +367,13 @@ def _fallback(e,root,source,context,plan):
     possible=base_plan(e,source,plan['flow'],plan['direction'],context)
     positive=[r for r in possible['stages']if damaging(r['row'])]
     if len(positive)!=1:raise ValueError('Local fallback root has no uniquely resolved original damage phase')
-    dest=copy.deepcopy(positive[0])if root==source else _stage(e,root,root)
+    dest=_clone_plain(positive[0])if root==source else _stage(e,root,root)
     dest['row']['words'][24:29]=positive[0]['row']['words'][24:29]
     dest['row']['_local_career_damage_source']=dict(root=source,skill=positive[0]['skill'],policy=POLICY)
     dest['career_local_fallback']=True;return dest
 
 def _stage_actions(e,plan,actions,context,deferred):
-    root=plan['spell'];out=copy.deepcopy(plan['stages']);changed=False
+    root=plan['spell'];out=_clone_plain(plan['stages']);changed=False
     for a in actions:
         kind=a['kind']
         if kind not in BRANCH_KINDS:continue
@@ -418,7 +418,7 @@ def _stage_actions(e,plan,actions,context,deferred):
                 if source is not None:base=_fallback(e,root,source,context,plan)
                 elif len(positive)==1:base=positive[0]
                 else:deferred.append(dict(a,reason='no_unique_original_positive_phase_for_hit_budget'));continue
-                replacement=[copy.deepcopy(base)for _ in range(count)]
+                replacement=[_clone_plain(base)for _ in range(count)]
                 for stage in replacement:stage['career_damage_multiplier']=a.get('per_hit_multiplier',1)
         elif(kind=='sequence_variant_request'and e.profile['id']==3 and root==13118001
              and a.get('skill')==root and a.get('variant')=='drunken_fist'):
@@ -429,7 +429,7 @@ def _stage_actions(e,plan,actions,context,deferred):
             replacement=[]
             for stage in out:
                 if not damaging(stage['row']):replacement.append(stage);continue
-                first=copy.deepcopy(stage);second=copy.deepcopy(stage)
+                first=_clone_plain(stage);second=_clone_plain(stage)
                 first.update(career_damage_multiplier=.5,hold=a['local_gap_seconds'],career_minimum_gap=0)
                 second.update(career_damage_multiplier=.5,hold=max(0,stage['hold']-a['local_gap_seconds']),
                               delay=0,open_routine=0x101,default_routine=0x101,career_minimum_gap=0)
@@ -467,7 +467,7 @@ def _stage_actions(e,plan,actions,context,deferred):
             elif a.get('stage')in('high_four_hits',):
                 count=a['ticks'];base=_fallback(e,root,a['local_fallback_coefficient_root'],context,plan)
                 if type(count)is not int or not 1<=count<=64:raise ValueError('Bounded local high stage count required')
-                replacement=[copy.deepcopy(base)for _ in range(count)]
+                replacement=[_clone_plain(base)for _ in range(count)]
                 for st in replacement:st['career_damage_multiplier']=a['local_total_multiplier']/count
             elif a.get('stage')=='wu_jinjie':
                 replacement=[_stage(e,root,a['coefficient_leaf'])]
@@ -503,7 +503,7 @@ def prepare(e,plan,mechanic,context,*,cooldowns=None,owner=None):
     from native_changsheng_five_source import recast_actions as actual_manual_chain_actions
     actions=[*actions,*actual_manual_chain_actions(e,root,context)]
     if mechanic is not None and tuple(mechanic.scope)!=scope:raise ValueError('Career mechanic sequence scope changed')
-    out=copy.deepcopy(plan);deferred=[];recast=False;repeat_mana=False;cd=None
+    out=_clone_plain(plan);deferred=[];recast=False;repeat_mana=False;cd=None
     recast_actions=[a for a in actions if a['kind']in RECAST_KINDS and(a.get('ignore_own_cooldown',a.get('bypass_base_cooldown',True))is not False)]
     recast_actions.extend(a for a in actions if a['kind']=='entry_branch'and(a.get('reuse_root_cd')is True or a.get('bypass_root_cd')is True))
     if recast_actions:
@@ -681,22 +681,25 @@ def prepare(e,plan,mechanic,context,*,cooldowns=None,owner=None):
     keep_roots=((16101001,) if fast_tianfeng_continue else (15301001,) if fast_yunlong_continue else ())
     views,packets=_view_diff(e,scope,after,cooldowns,now,state_status=out['state'].get('status'),
                              keep_roots=keep_roots,casting_root=root)
-    sources={st['skill']:_row_stamp(e,root,st['skill'],st)for st in out['stages']}
-    result=Sequence(_SEAL,object(),e,scope,e.scope,copy_transient_state(e.state),copy.deepcopy(e.pending),
-       copy.deepcopy(e.issued),e.generation,e.serial,profile_fingerprint(e.profile),out,
+    sources={}
+    for st in out['stages']:
+        sid=st['skill']
+        if sid not in sources:sources[sid]=_row_stamp(e,root,sid,st)
+    result=Sequence(_SEAL,object(),e,scope,e.scope,copy_transient_state(e.state),_clone_plain(e.pending),
+       _clone_plain(e.issued),e.generation,e.serial,profile_fingerprint(e.profile),out,
        out.pop('_career_base_serial_after',e.serial),recast,repeat_mana,cd,views,tuple(packets),tuple(deferred),sources,'')
     factor=_num(mechanic.modifiers.get('cooldown_multiplier',1),'cast cooldown multiplier',0,10)if mechanic else 1
     from native_shenwei_team_source import cooldown_factor as longgang_cooldown_factor
     if owner is not None:factor*=longgang_cooldown_factor(owner,e,out,context)
     delta=int(_num(mechanic.modifiers.get('cooldown_delta_ms',0),'cast cooldown delta',-86400000,86400000))if mechanic else 0
     schedule=_meaning(out)
+    sched_sig=_sha(schedule)
     result=replace(result,cooldown_multiplier=factor,base_cd_ms=int(_num(e.row(root).get('cdLength',0),'original effective cooldown')),
-                   cooldown_owner=cooldowns,cooldown_delta_ms=delta,schedule_sha256=_sha(schedule))
-    fields=_payload_fields(result);signature=_sha(fields)
-    if out.get('_current_taibai_feiyan_timing') or (root==16101001 and os.environ.get('TD_FAST_MOVEMENT')=='1'):
-        # The full repeated schedule is still checked at every handoff.
-        result=replace(result,payload_snapshot=(_serialized_hash(fields),signature),
-                       schedule_snapshot=(_serialized_hash(schedule),result.schedule_sha256))
+                   cooldown_owner=cooldowns,cooldown_delta_ms=delta,schedule_sha256=sched_sig)
+    fields=_payload_fields(result)
+    signature=_sha(fields)
+    result=replace(result,payload_snapshot=(_serialized_hash(fields),signature),
+                   schedule_snapshot=(_serialized_hash(schedule),result.schedule_sha256))
     return replace(result,payload_sha256=signature)
 
 def _payload_fields(p):
@@ -707,7 +710,7 @@ def _payload_fields(p):
 def _payload(p):return _sha(_payload_fields(p),p.payload_snapshot)
 def adapted_plan(p):
     if type(p)is not Sequence or p.seal is not _SEAL or _payload(p)!=p.payload_sha256:raise ValueError('Sealed sequence proposal required')
-    out=copy.deepcopy(p.plan);out['_career_sequence']=p;return out
+    out=_clone_plain(p.plan);out['_career_sequence']=p;return out
 def _meaning(plan):
     return {key:([ {k:v for k,v in stage.items()if k not in('open','default')}for stage in plan[key]]if key=='stages'else plan[key])
             for key in('spell','flow','direction','scope','generation','mode','stages')}
@@ -769,7 +772,7 @@ def charge_metadata(e,plan,mp,cd,context):
 def committed(e,plan,*,merge_state=False):
     p=_get(plan)
     if p is None:return []
-    validate(e,plan,merge_state=merge_state);e.serial=max(e.serial,p.after_serial);e._career_recast_views=copy.deepcopy(p.views)
+    validate(e,plan,merge_state=merge_state);e.serial=max(e.serial,p.after_serial);e._career_recast_views=_clone_plain(p.views)
     if p.cooldown_owner is not None:e._career_cooldown_owner=p.cooldown_owner
     _record_receipt(e,p)
     if p.motion is not None:p.motion.owner.position=p.motion.after
@@ -820,13 +823,15 @@ class PhaseSource:
     sequence:Sequence
     ordinal:int
     payload_sha256:str
+    stage_snapshot:tuple=field(default=(),repr=False,compare=False)
     def __deepcopy__(self,memo):return self
 
 def phase_annotation(plan,ordinal):
     p=_get(plan)
     if p is None:return None
     if type(ordinal)is not int or not 1<=ordinal<=len(p.plan['stages']):raise ValueError('Career actual phase ordinal outside budget')
-    return PhaseSource(_SEAL,p,ordinal,_sha(p.plan['stages'][ordinal-1]))
+    stage=p.plan['stages'][ordinal-1];signature=_sha(stage)
+    return PhaseSource(_SEAL,p,ordinal,signature,(_serialized_hash(stage),signature))
 
 def resolve_phase_row(e,phase,context):
     source=phase.get('career_sequence')
@@ -835,20 +840,32 @@ def resolve_phase_row(e,phase,context):
         return town_phase_row(e,phase,e.stage_row(phase['root'],phase['skill']))
     if type(source)is not PhaseSource or source.seal is not _SEAL:raise ValueError('Actual issued career sequence source required')
     p=source.sequence
-    if(p.controller is not e or p.token not in getattr(e,'_career_sequence_receipts',{})
-       or p.payload_sha256!=_payload(p)or e.generation!=p.plan['generation']or e.scope!=p.scope
-       or tuple(context.get('scope',()))!=p.scope or phase['root']!=p.plan['spell']
-       or phase['flow']!=p.plan['flow']or phase['generation']!=p.plan['generation']or phase['ordinal']!=source.ordinal
-       or profile_fingerprint(e.profile)!=p.profile_sha256):raise ValueError('Career issued phase source binding changed')
-    stage=p.plan['stages'][source.ordinal-1]
-    if source.payload_sha256!=_sha(stage)or phase['skill']!=stage['skill']:raise ValueError('Career issued stage payload changed')
-    if _row_stamp(e,phase['root'],phase['skill'],stage)!=p.source_rows[phase['skill']]:raise ValueError('Actual original career row changed')
+    scopes=e.__dict__.get('_row_projection_scopes') if os.environ.get('TD_DEFERRED_SAVE')=='1' else None
+    fast_hit=False
+    if scopes:
+        scope_obj=scopes[-1]
+        cache_key=(id(scope_obj),e._row_profile_revision,id(source),id(phase),e.generation,e.scope,tuple(context.get('scope',())))
+        if e.__dict__.get('_career_resolved_phase_cache')==cache_key:
+            fast_hit=True
+    if not fast_hit:
+        if(p.controller is not e or p.token not in getattr(e,'_career_sequence_receipts',{})
+           or p.payload_sha256!=_payload(p)or e.generation!=p.plan['generation']or e.scope!=p.scope
+           or tuple(context.get('scope',()))!=p.scope or phase['root']!=p.plan['spell']
+           or phase['flow']!=p.plan['flow']or phase['generation']!=p.plan['generation']or phase['ordinal']!=source.ordinal
+           or profile_fingerprint(e.profile)!=p.profile_sha256):raise ValueError('Career issued phase source binding changed')
+        stage=p.plan['stages'][source.ordinal-1]
+        if source.payload_sha256!=_sha(stage,source.stage_snapshot)or phase['skill']!=stage['skill']:raise ValueError('Career issued stage payload changed')
+        if _row_stamp(e,phase['root'],phase['skill'],stage)!=p.source_rows[phase['skill']]:raise ValueError('Actual original career row changed')
+        if scopes:
+            e._career_resolved_phase_cache=cache_key
+    else:
+        stage=p.plan['stages'][source.ordinal-1]
     from native_changsheng_fusion import phase_row as changsheng_fusion_phase_row
-    return changsheng_fusion_phase_row(e,copy.deepcopy(stage['row']),phase['root'],tuple(context['scope']))
+    return changsheng_fusion_phase_row(e,_clone_plain(stage['row']),phase['root'],tuple(context['scope']))
 
 def phase_context(e,phase,context):
     """Retain physical ordinal for receipts; logical channel index for prose."""
-    row=resolve_phase_row(e,phase,context);out=copy.deepcopy(context)
+    row=resolve_phase_row(e,phase,context);out=_clone_plain(context)
     out.update(root=phase['root'],flow=phase['flow'],generation=phase['generation'],
                phase=phase['skill'],actual_skill_id=phase['skill'])
     if phase.get('literal_stop_source')is not None:
@@ -873,7 +890,7 @@ def valid_stage_routines(plan,stage,open_routine,default_routine,strike):
     p=_get(plan)
     if(open_routine==default_routine==0x400 and stage.get('_current_tianxiang_show_close')is True
         and type(p)is Sequence and p.seal is _SEAL and p.controller.profile['id']==7 and plan['spell']==stage['skill']==12115001
-        and stage['behavior']==121150 and p.payload_sha256==_payload(p)and _sha(_meaning(plan))==p.schedule_sha256):return strike==0
+        and stage['behavior']==121150 and p.payload_sha256==_payload(p)and _sha(_meaning(plan),p.schedule_snapshot)==p.schedule_sha256):return strike==0
     if open_routine not in(3,0x21,0x101)or type(strike)is not int or not 0<=strike<=6:return False
     if default_routine==0x101:return True
     p=_get(plan)
@@ -881,7 +898,7 @@ def valid_stage_routines(plan,stage,open_routine,default_routine,strike):
                 and p.payload_sha256==_payload(p)and plan.get('description_legacy')is True
                 and p.plan.get('description_legacy')is True and plan['spell']in POSTPONE_MS
                 and stage.get('career_legacy_postpone')is True
-                and _sha(_meaning(plan))==p.schedule_sha256)
+                and _sha(_meaning(plan),p.schedule_snapshot)==p.schedule_sha256)
 
 def audit_rows(e):
     """All gated principal declared phases, retaining every unresolved gap."""
@@ -895,7 +912,7 @@ def audit_rows(e):
             if sid not in e.rows:
                 report.append(dict(root=root,skill=sid,status='uncaptured_row'));continue
             raw=e.row(sid)
-            try:row=_selection_row(e,copy.deepcopy(raw),root)
+            try:row=_selection_row(e,_clone_plain(raw),root)
             except ValueError as error:report.append(dict(root=root,skill=sid,status='unresolved_selection',reason=str(error)));continue
             status=('explicit_offline_root_selection'if row.get('_career_inherited_selection')else
                     'restored_full_captured_selection'if row.get('_career_restored_captured_selection')else'original_selection')
@@ -919,7 +936,7 @@ def _yuluo_view_lease(e,scope,now,state_status,*,require_generation=False):
     return NS,row
 
 def _view_diff(e,scope,own,cooldowns,now,*,state_status=None,keep_roots=(),casting_root=None):
-    original=getattr(e,'_career_recast_views',{});views=copy.deepcopy(original);packets=[]
+    original=getattr(e,'_career_recast_views',{});views=_clone_plain(original);packets=[]
     roots=set(original)|set(LEASES.get(e.profile['id'],{}))|set(keep_roots)
     if e.profile['id']==1 and 16113001 in e.profile.get('skills',()):roots.add(16113001)
     from native_changsheng_five_source import view_roots as actual_manual_view_roots
@@ -972,7 +989,7 @@ def prepare_views(e,state_after,context,*,cooldowns):
     if len(scope)!=4 or scope[0]!=e.actor:raise ValueError('Recast UI owned scope required')
     own=state_after.get(NAMESPACE,{}).get(str(e.profile['id']),{})
     after,packets=_view_diff(e,scope,own,cooldowns,action_now(e),state_status=state_after.get('status'))
-    before=copy.deepcopy(getattr(e,'_career_recast_views',{}))
+    before=_clone_plain(getattr(e,'_career_recast_views',{}))
     return Views(_SEAL,e,before,after,scope,profile_fingerprint(e.profile),tuple(packets),_sha((after,packets)),cooldowns)
 
 def validate_views(p):
@@ -984,7 +1001,7 @@ def validate_views(p):
 
 def committed_views(p):
     if p is None:return[]
-    validate_views(p);p.controller._career_recast_views=copy.deepcopy(p.after)
+    validate_views(p);p.controller._career_recast_views=_clone_plain(p.after)
     if p.cooldown_owner is not None:p.controller._career_cooldown_owner=p.cooldown_owner
     return list(p.packets)
 
@@ -1016,6 +1033,6 @@ def _revoke_diff(e,views,cooldowns,now,*,expired_only):
 
 def prepare_revoke(e,cooldowns,*,expired_only=False,at=None):
     """原显示撤销提案，动作边界可显式给出时间，安装复用 committed_views。"""
-    before=copy.deepcopy(getattr(e,'_career_recast_views',{}))
+    before=_clone_plain(getattr(e,'_career_recast_views',{}))
     after,packets=_revoke_diff(e,before,cooldowns,action_now(e)if at is None else at,expired_only=expired_only)
     return Views(_SEAL,e,before,after,e.scope,profile_fingerprint(e.profile),tuple(packets),_sha((after,packets)))

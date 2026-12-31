@@ -1,6 +1,7 @@
 """Explicit startup-only original CategoryArray overlay; no hot reload/state."""
 from pathlib import Path
-import copy,hashlib,json,struct
+import hashlib,json,struct
+from native_career_state_patch import clone_plain
 from static.combat.extra_buff_category_reader import SOURCE_SHA,load_source
 
 class ExtraCategories:
@@ -22,15 +23,15 @@ class ExtraCategories:
                 r['all_categories']!=sorted(set(r['fixed_categories']+values))or r['original_source_raw_sha256']!=old['raw_sha256']):raise ValueError('Original CategoryArray row binding mismatch')
             b,e,cap=tuple(int(v[k],16)for k in('begin','end','capacity'))
             if struct.unpack_from('<QQQ',prefix,0x90)!=(b,e,cap)or e-b!=len(values)*4 or cap<e or cap-b>1024:raise ValueError('CategoryArray pointer header mismatch')
-            self.rows[sid]=copy.deepcopy(r)
+            self.rows[sid]=clone_plain(r)
     def categories(self,buff_id):
-        row=self.rows.get(buff_id);return copy.deepcopy(row['all_categories'])if row is not None else None
+        row=self.rows.get(buff_id);return clone_plain(row['all_categories'])if row is not None else None
     def augment(self,definition):
         """None/uncaptured ID stays unknown; original fixed columns are retained."""
         if definition is None:return None
-        out=copy.deepcopy(definition);r=self.rows.get(out['id'])
+        out=clone_plain(definition);r=self.rows.get(out['id'])
         if r is None:return out
         if out['group']!=r['group']or out['categories']!=r['fixed_categories']:raise ValueError('Overlay original definition scope mismatch')
-        out['fixed_categories']=copy.deepcopy(out['categories']);out['extra_categories']=copy.deepcopy(r['extra_categories'])
-        out['extra_categories_captured']=True;out['all_categories']=copy.deepcopy(r['all_categories']);out['category_array_source']=copy.deepcopy(self.source)
-        out['category_array_raw']=copy.deepcopy(r['vector']);return out
+        out['fixed_categories']=clone_plain(out['categories']);out['extra_categories']=clone_plain(r['extra_categories'])
+        out['extra_categories_captured']=True;out['all_categories']=clone_plain(r['all_categories']);out['category_array_source']=clone_plain(self.source)
+        out['category_array_raw']=clone_plain(r['vector']);return out

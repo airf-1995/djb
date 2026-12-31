@@ -665,13 +665,15 @@ def adapt(e,plan,context,mechanic):
   return dict(plan,stages=[dict(stage,row=shifted_area_row(stage['row']))])
  if plan['spell']==tb.WUHEN:
   from native_career_daquying_request import routed_second
+  from native_career_state_patch import clone_plain
   clicked=routed_second(e,tuple(context['scope']),tb.WUHEN,plan['flow'])
   if clicked is None:return plan
-  out=copy.deepcopy(plan)
+  out=clone_plain(plan)
   stage,=out['stages']
   stage['wire_skill']=clicked
   return out
- out=copy.deepcopy(plan)
+ from native_career_state_patch import clone_plain
+ out=clone_plain(plan)
  if plan['spell']==tb.FEIYAN:
   from native_taibai_player_feiyan import check_anchor
   check_anchor(context)

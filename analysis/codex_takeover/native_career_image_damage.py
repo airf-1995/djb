@@ -197,10 +197,13 @@ def isolate_original_target_effects(owner,e,facts,before,after):
  if p is None:
   from native_career_image_remote import from_context
   p=from_context(owner,e,facts)
- if p is None:return copy.deepcopy(after),()
+ if p is None:
+  from native_career_state_patch import clone_plain
+  return clone_plain(after),()
  event=tuple(facts.get(k)for k in('root','flow','generation'))
  if(any(type(v)is not int for v in event)or event[0]not in e.profile.get('skills',())or not 0<=event[1]<65536 or event[2]not in(e.generation,e.generation+1)):raise ValueError('Actual full source root/flow/cast serial required for image callback isolation')
- state=copy.deepcopy(after);removed=[];actor=str(p.target.actor);instances=[]
+ from native_career_state_patch import clone_plain
+ state=clone_plain(after);removed=[];actor=str(p.target.actor);instances=[]
  paths=(('buffs',actor),('status','career_controls',actor))
  for path in paths:
   old=before or{};new=state

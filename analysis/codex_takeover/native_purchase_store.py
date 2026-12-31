@@ -648,6 +648,7 @@ class PurchaseStore:
             self._duel_recovery_enabled=False
             self._dirty=False
             self._flush_timer=None
+            self._flush_io_lock=threading.Lock()
             self._last_flushed_state=None
             self._deferred_writeback_interval=2.0 if os.environ.get('TD_DEFERRED_SAVE')=='1' else 0.0
             self.social_revision=0
@@ -1660,32 +1661,69 @@ class PurchaseStore:
 
     def _deferred_flush_cb(self):
         try:
-            self.flush()
+            self.flush(_background=True)
         except Exception:
             pass
 
-    def flush(self):
-        with purchase_save_guard:
-            timer = self._flush_timer
-            self._flush_timer = None
-            if timer is not None:
-                timer.cancel()
-            if not self._dirty:
-                return False
-            prev = self._last_flushed_state if self.persisted_sha256 is not None else None
-            data = self._serialize(self.state, prev=prev)
-            digest = _save_digest(data)
-            if digest != self.persisted_sha256:
-                _replace_purchase_bytes(self.path, data)
-            self.persisted_sha256 = digest
-            self._last_flushed_state = self.state
-            self._dirty = False
-            try:
-                st = self.path.stat()
-                self._persisted_stat = (st.st_mtime_ns, st.st_size, disk_write_seq(self.path))
-            except OSError:
-                self._persisted_stat = None
-            return True
+    def flush(self, *, _background=False):
+        io_lock = getattr(self, '_flush_io_lock', None)
+        if io_lock is None:
+            io_lock = threading.Lock()
+            self._flush_io_lock = io_lock
+        with io_lock:
+            flushed_any = False
+            while True:
+                with purchase_save_guard:
+                    timer = self._flush_timer
+                    self._flush_timer = None
+                    if timer is not None:
+                        timer.cancel()
+                    if not self._dirty:
+                        return flushed_any
+                    snap = self.state
+                    prev = self._last_flushed_state if self.persisted_sha256 is not None else None
+                    expected_sha = self.persisted_sha256
+                # Serialize and fsync temp file OUTSIDE purchase_save_guard so combat
+                # _commit() on the main loop is never stalled by 300ms+ JSON serialization.
+                data = self._serialize(snap, prev=prev)
+                digest = _save_digest(data)
+                temp = None
+                try:
+                    if digest != expected_sha:
+                        with tempfile.NamedTemporaryFile(dir=self.path.parent, prefix=self.path.name+'.', suffix='.tmp', delete=False) as stream:
+                            temp = Path(stream.name)
+                            stream.write(data)
+                            stream.flush()
+                            os.fsync(stream.fileno())
+                    with purchase_save_guard:
+                        if self.persisted_sha256 != expected_sha:
+                            # A newer synchronous commit already replaced disk state.
+                            return flushed_any
+                        if temp is not None:
+                            legacy.atomic_replace(temp, self.path)
+                            _bump_disk_write_seq(self.path)
+                            temp = None
+                        self.persisted_sha256 = digest
+                        self._last_flushed_state = snap
+                        try:
+                            st = self.path.stat()
+                            self._persisted_stat = (st.st_mtime_ns, st.st_size, disk_write_seq(self.path))
+                        except OSError:
+                            self._persisted_stat = None
+                        flushed_any = True
+                        if self.state is snap:
+                            self._dirty = False
+                            return True
+                        # Newer in-memory commits arrived during background serialization.
+                        if _background:
+                            self._schedule_deferred_flush()
+                            return True
+                finally:
+                    if temp is not None:
+                        try:
+                            temp.unlink()
+                        except OSError:
+                            pass
 
     def _commit(self,s,*,duel_victory=None,manor_victory=None,manor_kill_counts=None,force_sync=False):
         with purchase_save_guard:

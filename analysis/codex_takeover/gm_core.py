@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+import threading
 import time
 import uuid
 
@@ -1007,6 +1008,11 @@ class CommandBus:
     def __init__(self,path=None):
         self.path=Path(path or HERE/'gm_commands.sqlite3')
         with self.connect() as db:
+            try:
+                db.execute('PRAGMA journal_mode=WAL')
+                db.execute('PRAGMA synchronous=NORMAL')
+            except sqlite3.Error:
+                pass
             db.executescript('''
             CREATE TABLE IF NOT EXISTS commands (
               id TEXT PRIMARY KEY, actor TEXT NOT NULL, command TEXT NOT NULL,
@@ -1051,6 +1057,10 @@ class CommandBus:
     def publish(self,data):
         with self.connect() as db:
             db.execute('INSERT OR REPLACE INTO snapshots VALUES(?,?,?)',(data['actor_id'],time.time(),json.dumps(data,ensure_ascii=False)))
+    def touch_snapshot(self,actor):
+        with self.connect() as db:
+            cur=db.execute('UPDATE snapshots SET updated=? WHERE actor=?',(time.time(),str(actor)))
+            return cur.rowcount>0
     def read_snapshot(self,actor):
         with self.connect() as db:row=db.execute('SELECT data FROM snapshots WHERE actor=?',(str(actor),)).fetchone()
         return json.loads(row['data']) if row else None
@@ -1112,9 +1122,53 @@ class LiveGM:
         self.coordinator=coordinator
         self.bus=CommandBus(mall.store.path.parent/'gm_commands.sqlite3');self.mall=mall;self.role=role;self.profile=profile;self.emit=emit
         self.next_poll=0;self.last_publish=0
+        self._pub_lock=threading.Lock()
+        self._pub_pending=None
+        self._pub_worker=None
+        self._snap_cache=None
         from gm_online_level import OnlineLevel
         self.level_handler=OnlineLevel(coordinator,emit) if coordinator is not None else None
-    def snapshot(self):
+    def _static_snap_key(self):
+        st=self.mall.store.state
+        return (
+            id(st.items),id(st.equipped),id(st.installed_bags),id(st.cultivation),
+            id(st.travel),id(st.identity),id(st.social),id(st.story_opening),
+            id(st.wallets),id(st.shenbing),id(st.fashion_owned),id(st.ready_at),
+            self.role.get('level'),id(self.profile),
+            id(getattr(self.coordinator,'dungeon',None)),
+            id(getattr(self.coordinator,'team',None)),
+        )
+    def _enqueue_publish(self,data):
+        with self._pub_lock:
+            self._pub_pending=data
+            if self._pub_worker is not None and self._pub_worker.is_alive():
+                return
+            def _run():
+                while True:
+                    with self._pub_lock:
+                        payload=self._pub_pending
+                        self._pub_pending=None
+                    if payload is None:
+                        return
+                    try:
+                        if payload=='__touch__':
+                            self.bus.touch_snapshot(self.role['actor_id'])
+                        else:
+                            self.bus.publish(payload)
+                    except Exception:
+                        pass
+            t=threading.Thread(target=_run,daemon=True,name='gm-snapshot-pub')
+            self._pub_worker=t
+            t.start()
+    def snapshot(self, *, allow_cache=False):
+        if allow_cache:
+            key=self._static_snap_key()
+            cached=self._snap_cache
+            if cached is not None and cached[0]==key:
+                res=dict(cached[1])
+                res['updated_at']=time.time()
+                res['powers']={str(k):list(v) for k,v in self.mall.items.bag.effect_handler.powers.items() if k in POWER_LABELS}
+                return res
         result=snapshot(self.mall,self.role,self.profile,True)
         if self.coordinator is not None:
             if getattr(self.coordinator,'dungeon',None) is not None:
@@ -1210,10 +1264,11 @@ class LiveGM:
         if now<self.next_poll:return []
         self.next_poll=now+.3
         try:
+            pending_rows=self.bus.pending(self.role['actor_id'])
             level_ready=self.level_handler and self.level_handler.ready()
-            if any(json.loads(row['command'])['action']!='set_level' or level_ready for row in self.bus.pending(self.role['actor_id'])):
+            if pending_rows and any(json.loads(row['command'])['action']!='set_level' or level_ready for row in pending_rows):
                 promotion_pending=any(json.loads(row['command'])['action']=='complete_partner_story'
-                                      for row in self.bus.pending(self.role['actor_id']))
+                                      for row in pending_rows)
                 packets=self.bus.process(self.mall,self.role,self.profile,True,
                     coordinator=self.coordinator,
                     level_handler=self.level_handler if level_ready else None,
@@ -1223,10 +1278,23 @@ class LiveGM:
                 if promotion_pending and self.coordinator is not None and self.coordinator.calendar:
                     packets.append(self.coordinator.calendar.force_quick.snapshot(self.mall.store.state))
                 self.emit('gm_commands_processed',actor=self.role['actor_id'],packets=len(packets))
+                self._last_pub_sig=None
+                self._snap_cache=None
                 self.last_publish=now
                 return packets
             if now-self.last_publish>=2:
-                self.bus.publish(self.snapshot());self.last_publish=now
+                st=self.mall.store.state
+                powers=self.mall.items.bag.effect_handler.powers
+                pub_sig=(id(st),self.role.get('level'),tuple(sorted((k,v) for k,v in powers.items() if k in POWER_LABELS)))
+                if getattr(self,'_last_pub_sig',None)==pub_sig:
+                    self._enqueue_publish('__touch__')
+                    self.last_publish=now
+                else:
+                    snap=self.snapshot(allow_cache=True)
+                    self._snap_cache=(self._static_snap_key(),snap)
+                    self._enqueue_publish(snap)
+                    self._last_pub_sig=pub_sig
+                    self.last_publish=now
         except Exception as error:
             # GM transport trouble must not disconnect the game.
             self.next_poll=now+5;self.emit('gm_bridge_error',error=str(error))

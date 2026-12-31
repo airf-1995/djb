@@ -93,15 +93,17 @@ class Builder:
     def __init__(self,profile,state,context):
         scope=context.get('scope')
         if type(scope)is not tuple or len(scope)!=4:raise ValueError('Career batch owned scope required')
+        from native_career_state_patch import clone_plain
         self.profile=profile
         self.source=copy_transient_state(state)
         self.state=copy_transient_state(state)
-        self.context=copy.deepcopy(context);self.original=_powers(context['powers']);self.powers=dict(self.original)
+        self.context=clone_plain(context);self.original=_powers(context['powers']);self.powers=dict(self.original)
         self.actions=[];self.events=[];self.modifiers={};self.adapter=module(profile['id'])
     def add(self,event,**facts):
         if event not in EVENTS:raise ValueError('Unknown career mechanic event')
+        from native_career_state_patch import clone_plain
         context=dict(self.context)
-        context.update(copy.deepcopy({key:value for key,value in self.context.items()
+        context.update(clone_plain({key:value for key,value in self.context.items()
                                       if key not in facts and key!='powers'}))
         context.update(facts);context['powers']=dict(self.powers)
         if context.get('scope')!=self.context['scope']:raise ValueError('Career event cannot replace its owned scope')

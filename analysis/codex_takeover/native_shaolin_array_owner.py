@@ -131,10 +131,11 @@ def form_multiplier(form,target_count):
  return 1.5 if form==QISHA else 0. if form==POJUN else 1.
 
 def prepare_tick(e,state,facts,registry):
- out=copy.deepcopy(state);requests=[]
- if not enabled(e):return out,requests
+ if not enabled(e):return state,[]
  key=_service(e)['current']
- if not key:return out,requests
+ if not key:return state,[]
+ from native_career_state_patch import clone_plain
+ out=clone_plain(state);requests=[]
  try:f=_live(e,key,facts)
  except ValueError:_cancel_pending(e,key);out.setdefault('status',{}).pop(KEY,None);return out,requests
  before,due=_due(e,f,facts)

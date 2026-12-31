@@ -1,7 +1,8 @@
 """Source-qualified actual-input groups beyond CS/SD;no global chain rewrite."""
 from dataclasses import replace
-import copy,json,os
+import json,os
 from native_career_mechanic_state import profile_fingerprint
+from native_career_state_patch import clone_plain as _clone_plain
 
 # Original declared vectors,with only originalGB auto131019 attachedtoinput2.
 SPECS={
@@ -113,8 +114,8 @@ def lease(e,root,scope,now,*,own=None,for_ui=False):
   if fast_tianfeng and for_ui:
    time_ok=now<c.until
   elif fast_tianfeng:
-   from native_career_cast_bridge import PRECAST_TOLERANCE
-   time_ok=(c.eligible_at-PRECAST_TOLERANCE)<=now<c.until
+   from native_career_cast_bridge import TIANFENG_PRECAST_TOLERANCE
+   time_ok=(c.eligible_at-TIANFENG_PRECAST_TOLERANCE)<=now<c.until
   else:
    time_ok=c.eligible_at<=now<c.until
   if(mark.get('grouped')is not True or mark.get('terminal')is True or c.index>=len(s['groups'])-1 or c.scope!=tuple(scope)
@@ -122,8 +123,8 @@ def lease(e,root,scope,now,*,own=None,for_ui=False):
   if e.pending and not(fast_tianfeng and for_ui):
    pending_next=e.pending.get('next_at',now)
    if fast_tianfeng:
-    from native_career_cast_bridge import PRECAST_TOLERANCE
-    pending_blocked=now+PRECAST_TOLERANCE<pending_next
+    from native_career_cast_bridge import TIANFENG_PRECAST_TOLERANCE
+    pending_blocked=now+TIANFENG_PRECAST_TOLERANCE<pending_next
    else:
     pending_blocked=now<pending_next
    if pending_blocked:
@@ -172,7 +173,7 @@ def _candidate(e,root,context):
 def cast_facts(e,context):
  root=context['root'];s=spec(e,root)
  if not s:return context
- mark=_candidate(e,root,context);out=copy.deepcopy(context)
+ mark=_candidate(e,root,context);out=_clone_plain(context)
  out['actual_manual_input']=mark;out['input_segment']=mark['index']+1;out['input_phase']=1
  out.setdefault('fact_origins',{})['actual_manual_input']='exact currently learned originaldeclared group/actual unchargedC2S and previoussealed chargedSource/defaultStore/hold/3sec lease'
  if root in(18103001,16101001,13101001):out['manual_combo_key']=mark['combo_key']
@@ -200,7 +201,7 @@ def adapt(e,plan,context):
    raise ValueError('原冲盈·微明缺少已付款强化来源')
   if wuji_range_active(e.profile,plan['state'],context['now']):
    mark[WUJI_RANGE_AT]=context['now']
- index=mark['index'];out=copy.deepcopy(plan)
+ index=mark['index'];out=_clone_plain(plan)
  from native_career_sequence import _stage
  special=(root==11141026 and context.get('target_super_armor')is True)
  if special:
@@ -211,7 +212,7 @@ def adapt(e,plan,context):
  else:group=s['groups'][index]
  existing={st['skill']:st for st in out['stages']};stages=[]
  for sid in group:
-  st=copy.deepcopy(existing[sid])if sid in existing else _stage(e,root,sid)
+  st=_clone_plain(existing[sid])if sid in existing else _stage(e,root,sid)
   st['career_actual_phase_precast_required']=True;st['semantic_ordinal']=index+1 if not special else len(stages)+1
   if root==16101001 and index and context['target']:
    cast=e._career_cast_owner.casts[(root,context['flow'])]
@@ -284,7 +285,7 @@ def phase_facts(owner,e,phase,row,facts):
  mark=_live(e,c);source=phase.get('career_sequence')
  if(c.owner is not owner or not any(p is phase for p in e.issued.values())or source is None or source.sequence is not c.sequence
   or source.ordinal!=phase['ordinal']or c.sequence.plan['stages'][source.ordinal-1]['skill']!=row['id']):raise ValueError('Actual grouped manual DEFAULT source required')
- out=copy.deepcopy(facts);special=mark.get('special_jingang')is True
+ out=_clone_plain(facts);special=mark.get('special_jingang')is True
  out.update(input_segment=source.ordinal if special else c.index+1,input_phase=source.ordinal,ordinal=source.ordinal if special else c.index+1,
   combo_id=mark['series'],last_phase=(c.index==len(s['groups'])-1 and source.ordinal==len(c.sequence.plan['stages'])))
  if c.root in(18103001,16101001,13101001):out['manual_combo_key']=mark['combo_key']

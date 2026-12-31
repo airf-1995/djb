@@ -4,7 +4,8 @@ Root callbacks already prepared by Entry.plan stay with that owner. Only the
 Sequence's explicit actual-stage flag reaches this adapter. Original source
 interpreter,detached allocator and the enclosing one phase Store are reused.
 """
-import copy,struct
+import struct
+from native_career_state_patch import clone_plain as _clone_plain
 
 def _with_actual_behavior(packet,behavior,strike):
  """Upsert the one exact current PreCast pair;retain owned36/31 bytes."""
@@ -45,10 +46,10 @@ def prepare(worker,e,phase,row,state,context,visual):
  updated=visual
  if p['stage']:
   updated=_with_actual_behavior(visual,p['stage']['override'],p['stage']['strike_type'])
- out=copy.deepcopy(p['context'])
+ out=_clone_plain(p['context'])
  out['actual_stage_precast']=dict(root=phase['root'],skill=row['id'],flow=phase['flow'],
   generation=phase['generation'],ordinal=phase['ordinal'],serial_after=p['serial_after'],
-  override=copy.deepcopy(p['stage']),diagnostics=copy.deepcopy(p['diagnostics']),
+  override=_clone_plain(p['stage']),diagnostics=_clone_plain(p['diagnostics']),
   policy=p['policy'],native_animation_verified=False)
  return p['state'],out,updated,list(p['packets']),dict(p['costs'])
 

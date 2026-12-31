@@ -7,7 +7,8 @@ shared quote/commit path, using the real Shaolin child skill ID.
 """
 from pathlib import Path
 from functools import lru_cache
-import copy,hashlib,json,struct
+import hashlib,json,struct
+from native_career_state_patch import clone_plain
 
 HERE=Path(__file__).resolve().parent
 PATH=HERE/'static/combat/basic_attack_damage_policy.json'
@@ -68,7 +69,7 @@ def resources():
 
 def project(profile,root,row):
     """Return a detached row with approved local coefficients, at most once."""
-    out=copy.deepcopy(row)
+    out=clone_plain(row)
     if (type(profile.get('id'))is not int or profile['id']!=6 or type(root)is not int or root!=ROOT
         or type(row.get('id'))is not int or row['id']not in PAIRS):return out
     if ROOT not in profile.get('skills',()):raise ValueError('Learned Shaolin basic root required for local damage projection')
@@ -81,15 +82,15 @@ def project(profile,root,row):
         raise ValueError('Original zero-damage Shaolin source row changed')
     marker=dict(policy=POLICY,policy_source='static/combat/basic_attack_damage_policy.json',
         policy_sha256=data['_policy_sha256'],career=6,root=ROOT,skill_id=row['id'],
-        original_words24_29=copy.deepcopy(meta['original_words24_29']),
-        projected_words24_29=copy.deepcopy(meta['projected_words24_29']),
-        coefficient_source=copy.deepcopy(meta['coefficient_source']),damage_type_source=copy.deepcopy(meta['damage_type_source']),
-        approval=copy.deepcopy(data['approval']),original_server_coefficients_recovered=False)
+        original_words24_29=clone_plain(meta['original_words24_29']),
+        projected_words24_29=clone_plain(meta['projected_words24_29']),
+        coefficient_source=clone_plain(meta['coefficient_source']),damage_type_source=clone_plain(meta['damage_type_source']),
+        approval=clone_plain(data['approval']),original_server_coefficients_recovered=False)
     if MARKER in out:
         if out[MARKER]!=marker or out['words'][24:29]!=meta['projected_words24_29']:
             raise ValueError('Local Shaolin damage projection changed after application')
         return out
     if out.get('words',[])[24:29]!=[0]*5:
         raise ValueError('Nonzero proposed Shaolin coefficients cannot be replaced by local template')
-    out['words'][24:29]=copy.deepcopy(meta['projected_words24_29']);out[MARKER]=marker
+    out['words'][24:29]=clone_plain(meta['projected_words24_29']);out[MARKER]=marker
     return out

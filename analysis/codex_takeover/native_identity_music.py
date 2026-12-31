@@ -54,7 +54,11 @@ class Music:
  def _reconcile_gain(self,now_ms):
   before=self._gain_state()
   if not before and not self._gain_presented:return []
-  q=gain.for_scene(before,actor=self.h.mall.actor,scene=self.c.npcs.scene,now_ms=now_ms)
+  scene=self.c.npcs.scene
+  if not self._gain_presented and not before.get('leases'):
+   sig=(id(before),scene)
+   if getattr(self,'_gain_empty_verified',None)==sig:return []
+  q=gain.for_scene(before,actor=self.h.mall.actor,scene=scene,now_ms=now_ms)
   state=q['state_after'];current={}
   for receipt in state['leases'].values():
    row=state['completed'][receipt];current[(row['buff_id'],row['instance_id'])]=row
@@ -62,7 +66,11 @@ class Music:
   removed.extend(row for key,row in self._gain_presented.items()if key not in current)
   added=[row for key,row in current.items()if key not in self._gain_presented]
   changed=state!=before
-  if not changed and not removed and not added:return []
+  if not changed and not removed and not added:
+   if not self._gain_presented and not before.get('leases'):
+    self._gain_empty_verified=(id(before),scene)
+   return []
+  self._gain_empty_verified=None
   if not changed:
    with transaction_lock(self.h.mall.store):
     self.h.mall.store.assert_current_save()

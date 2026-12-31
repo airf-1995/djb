@@ -239,7 +239,10 @@ def quote(role, progress, request, wall_now, *, randbelow=None):
     cur_eff = bases[slot] + growths[slot]
     if cur_eff >= MAX_EFFICIENCY[slot] or growths[slot] >= max(0, MAX_EFFICIENCY[slot] - bases[slot]):
         raise ValueError(f'第{slot + 1}号心法槽参悟效率已达上限（{MAX_EFFICIENCY[slot]}%），无法继续参悟')
-    if growths[slot] != expected:
+    # 连续快速点击“直接参悟/递进参悟”时，前一次请求的存档写入尚未回包，
+    # 客户端会携带旧的 expected_growth（0 <= expected < growths[slot]）。
+    # 在未达上限且材料充足时沿用当前真实进度继续参悟；仅在 expected 越界时拒绝并回传真实进度纠偏。
+    if expected < 0 or expected > growths[slot]:
         raise ValueError('心法槽位参悟进度已变化')
 
     tier = find_tier(slot, cur_eff)

@@ -178,14 +178,18 @@ def deliveries(owner,e,context,kind='heal'):
    rows.append(dict(value,source_lease=p['lease_token'],source_scope=p['scope']))
  return tuple(rows)
 def tick(owner,e,context,state,changes):
- current=deliveries(owner,e,context);out=copy.deepcopy(state);seen=out.setdefault('status',{}).setdefault(ACK,{})
- offers=aura_sources(owner,e,context);leases=out['status'].setdefault('career_effect_leases',{})
+ from native_career_state_patch import clone_plain
+ current=deliveries(owner,e,context);offers=aura_sources(owner,e,context)
+ context['tianxiang_received_aura_sources']=offers
+ if not current and not offers and ACK in state.get('status',{}) and 'career_effect_leases' in state.get('status',{}):
+  return state,{}
+ out=clone_plain(state);seen=out.setdefault('status',{}).setdefault(ACK,{})
+ leases=out['status'].setdefault('career_effect_leases',{})
  for source in offers:
   key=str(e.actor)+':tianxiang:'+str(source['root']);previous=leases.get(key)
   if previous and previous['until']>=source['until']:continue
   leases[key]=dict(target=e.actor,source=source['root'],scope=tuple(context['scope']),until=source['until'],
    modifiers=source['modifiers'],kind='stats',policy=POLICY,received_tianxiang_aura=True)
- context['tianxiang_received_aura_sources']=offers
  hp=tuple(changes.get(0,context['powers'][0]));cur,mx=hp;used=[]
  for row in current:
   if row['key']in seen or cur<=0 or mx!=row['maximum']:continue

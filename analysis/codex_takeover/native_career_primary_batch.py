@@ -8,6 +8,7 @@ here. A zero target set is a whiff; it cannot fall back to the selected mob.
 from dataclasses import dataclass,replace
 import copy,time,math
 from native_career_phase_sources import can_damage,caster as source_caster
+from native_career_state_patch import clone_plain as _clone_plain
 from native_career_mechanic_dispatch import Builder
 from native_dungeon_packets import build_damage_feedback_packets,build_unit_powers,build_unit_dead
 from native_dungeon_damage import DamageRejected,damage_row
@@ -58,7 +59,7 @@ def quote(owner,e,packet,visual,phase,row,context,state,changes,*,player_hits=0,
     zhuo_area=phase['root']==19290001 and selection.source_geometry['shape']=='shendao_zhuo_selected_player_area'
     for attempt in range(1,4):
         current=None;builder=None;rng=copy.deepcopy(owner.rng)
-        world=None if private else copy.deepcopy(owner.state);quotes=[]
+        world=None if private else _clone_plain(owner.state);quotes=[]
         private_caster=None;public_caster=None;public_position=None
         nearby_by_pose={} if len(selection.targets)>1 else None
         for target in selection.targets:

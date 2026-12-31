@@ -88,7 +88,8 @@ def prepare(controller,actions,state,context,*,registry=None,cooldowns=None,allo
     if type(scope)is not tuple or len(scope)!=4 or scope[0]!=controller.actor:raise ValueError('Career effects owned scope required')
     _number(now,'clock',0,2**53)
     if not isinstance(actions,(tuple,list))or len(actions)>512:raise ValueError('Bounded career actions required')
-    out=copy.deepcopy(state);status=out.setdefault('status',{})
+    from native_career_state_patch import clone_plain
+    out=clone_plain(state);status=out.setdefault('status',{})
     leases=status.setdefault('career_effect_leases',{})
     controls=status.setdefault('career_controls',{})
     from native_taibai_player_poxue_effects import suppresses_control_output
@@ -742,7 +743,8 @@ def prepare(controller,actions,state,context,*,registry=None,cooldowns=None,allo
     status['career_controls']={k:v for k,v in controls.items()if now<v['until']}
     from native_wudu_soul_shared import stage as stage_shared_soul
     stage_shared_soul(controller,context,patches)
-    prepared=Effects(_SEAL,object(),controller,scope,copy.deepcopy(controller.state),controller.scope,
+    from native_career_state_patch import clone_plain
+    prepared=Effects(_SEAL,object(),controller,scope,clone_plain(controller.state),controller.scope,
         controller.generation,controller.serial,clone.serial,out,tuple(packets),
         tuple(TargetPatch(*v)for _,v in sorted(patches.items())),tuple(sorted(cd_before.items())),
         tuple(sorted(cd_after.items())),tuple(deferred),tuple(applied),profile_fingerprint(controller.profile),'')
@@ -754,6 +756,9 @@ def _fingerprint(proposal):
         packets=[p.hex()for p in proposal.packets],targets=[dict(actor=p.target.actor,
             generation=p.target.generation,changes=p.changes)for p in proposal.targets],
         cooldown_after=proposal.cooldown_after,deferred=proposal.deferred,applied=proposal.applied)
+    from native_career_state_patch import _rs_hash_py_graph
+    if _rs_hash_py_graph is not None:
+        return _rs_hash_py_graph(value)
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode('utf8')).hexdigest()
 
 
@@ -835,14 +840,15 @@ def install(proposal,*,cooldowns=None,target_nodes=None,merge_state=False):
         if not patch.target.registry.private and node.get('generation')!=patch.target.generation:
             raise ValueError('Career effect committed target lifetime changed')
         nodes[patch.target.actor]=node
-    e=proposal.controller;after=copy.deepcopy(proposal.state)
+    from native_career_state_patch import clone_plain
+    e=proposal.controller;after=clone_plain(proposal.state)
     if merge_state:
         from native_career_state_patch import make,apply,validate_native_instances
         after=apply(e.state,make(proposal.before_state,proposal.state))
         validate_native_instances(after,e.actor)
     # 需要完整时长的状态由各自的提交记录起算。
     now=e.clock();rejected_packets=set()
-    changes={p.target.actor:copy.deepcopy(p.changes)for p in proposal.targets}
+    changes={p.target.actor:clone_plain(p.changes)for p in proposal.targets}
     for action in proposal.applied:
         if action['kind']!='liyuan_finish_delivery' or now<action['until']:continue
         restored_control,restored_airborne=_restore_liyuan_rows(after,action)

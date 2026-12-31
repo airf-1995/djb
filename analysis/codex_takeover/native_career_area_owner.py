@@ -10,9 +10,9 @@ No damage, RNG draw, timer, packet, authority grant or Store write lives here.
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
-import copy, hashlib, json, math, pickle
+import hashlib, json, math, pickle
 from native_career_target_registry import bind, within, selected, validate as validate_target, point, in_horizontal_rectangle, HEADING_TOLERANCE_CM
-from native_career_state_patch import _freeze
+from native_career_state_patch import _freeze, clone_plain as _clone_plain, _rs_hash_py_graph
 from native_career_mechanic_state import profile_fingerprint
 from world_mob_targeting import decode_geometry
 import native_career_sequence as sequence
@@ -27,7 +27,10 @@ _RETAINED=Path(__file__).resolve().parent/'static/world_mobs/targeting_resources
 class DeferredGeometry(ValueError):
     """An original selector cannot yet be executed; never silently widen it."""
 
-def _hash(value):return hashlib.sha256(repr(_freeze(value)).encode('utf8')).hexdigest()
+def _hash(value):
+    """In-memory tamper seal; the Rust graph hash detects any in-place edit."""
+    if _rs_hash_py_graph is not None:return _rs_hash_py_graph(value)
+    return hashlib.sha256(repr(_freeze(value)).encode('utf8')).hexdigest()
 def _num(value,name,lo=-10000,hi=10000):
     if type(value)not in(int,float)or not math.isfinite(value)or not lo<=value<=hi:
         raise DeferredGeometry('Invalid original area '+name)
@@ -88,12 +91,12 @@ def geometry(row,*,current_tianxiang_blood=False):
                 raise DeferredGeometry('Original area raw skill identity changed')
         except (ValueError,TypeError)as exc:raise DeferredGeometry('Original area raw decode failed')from exc
     else:g={}
-    original=copy.deepcopy(g)
+    original=_clone_plain(g)
     # Existing selected scalar operation30 can change SelectMethod; operation36
     # changes reach. Other relation/model enums have no such proved overlay.
     if full and any(g[k]!=selection[k]for k in('cooperatorType','refPoint','connectivity','modelType','identity')):
         raise DeferredGeometry('Original raw/prefix area structural enums disagree')
-    g.update({k:copy.deepcopy(selection[k])for k in _PREFIX})
+    g.update({k:_clone_plain(selection[k])for k in _PREFIX})
     from native_changsheng_current_source import geometry as changsheng_current_geometry
     g=changsheng_current_geometry(row,g)
     for k in('cooperatorType','refPoint','method','connectivity','modelType','identity'):
@@ -237,12 +240,12 @@ class TargetSet:
     def __deepcopy__(self,memo):return self
 
 def _cast_stamp(cast):
-    return _hash({k:copy.deepcopy(cast.get(k))for k in('request','generation_map','generation','serial',
+    return _hash({k:_clone_plain(cast.get(k))for k in('request','generation_map','generation','serial',
         'charged','entry_controller','entry_generation','entry_scope','entry_prefix','instance','scene','locked_target_pose','remote_image_locks','own_image_lock')})
 
 def _payload(p):
     targets=tuple((t.actor,t.generation,t.before,t.physical,t.wire)for t in p.targets)
-    targets_sha256=hashlib.sha256(pickle.dumps(targets,protocol=5)).hexdigest()
+    targets_sha256=_rs_hash_py_graph(targets) if _rs_hash_py_graph is not None else hashlib.sha256(pickle.dumps(targets,protocol=5)).hexdigest()
     return _hash(dict(context=p.context,profile=p.profile_sha256,cast=p.cast_stamp,geometry=p.source_geometry,
         origin=p.origin,targets=targets_sha256,
         excluded=p.excluded,receipt=p.receipt,replace_selected_primary=p.replace_selected_primary,
@@ -362,7 +365,7 @@ def select_targets(owner,e,packet,context):
     result.sort(key=lambda t:t.actor);excluded.sort()
     if len(result)>255:raise ValueError('Actual area target vector exceeds255')
     g.update(center=tuple(center),direction_radians=direction,source_skill=row['id'],source_root=phase['root'])
-    p=TargetSet(_SEAL,owner,e,packet,phase,cast,copy.deepcopy(context),profile_fingerprint(e.profile),
+    p=TargetSet(_SEAL,owner,e,packet,phase,cast,_clone_plain(context),profile_fingerprint(e.profile),
         _cast_stamp(cast),g,origin,tuple(result),tuple(excluded),receipt,'',action_read=registry.action_read)
     return replace(p,payload_sha256=_payload(p))
 

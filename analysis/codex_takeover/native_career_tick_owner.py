@@ -11,7 +11,7 @@ from native_career_mechanic_state import NAMESPACE,profile_fingerprint
 from native_career_public_combat import NS as PUBLIC_COMBAT
 from native_career_mechanic_facts import augment
 from native_career_target_registry import bind as bind_registry,within,selected,point
-from native_career_state_patch import _freeze,_serialized_hash
+from native_career_state_patch import _freeze,_serialized_hash,clone_plain as _clone_plain,_rs_hash_py_graph
 from native_dungeon_packets import build_unit_powers,build_unit_dead
 from native_purchase_store import copy_store_draft
 import native_career_action_owner as actions
@@ -166,13 +166,13 @@ def _facts(owner,e,context):
     facts=tianxiang_current_facts(e,facts)
     return tangmen_tick(e,facts),registry
 
-def _defer(action,reason):return dict(copy.deepcopy(action),executed=False,reason=reason)
+def _defer(action,reason):return dict(_clone_plain(action),executed=False,reason=reason)
 
 def _route(e,batch,facts,registry):
     """Narrow common aliases; no raw defended amount becomes HP subtraction."""
     routed=[];deferred=[];learned=e.profile.get('skills',())
     for original in batch.actions:
-        a=copy.deepcopy(original)
+        a=_clone_plain(original)
         from native_tangmen_followups import claim as tangmen_followup_claim
         if tangmen_followup_claim(e,a,facts):continue
         from native_career_tangmen_channels import route_action as tangmen_action
@@ -300,6 +300,95 @@ def _next_due(now,state,career,*,e=None):
         if chain_due is not None:due.append(chain_due)
     return min(due)
 
+def _settle_cursor(e,now,in_combat):
+    """One background cursor write,shared by the original Tick and its empty fast path."""
+    next_at=_next_due(now,e.state,e.profile['id'],e=e)
+    from native_shaolin_array_owner import next_due as shaolin_array_due
+    array_due=shaolin_array_due(e,now)
+    if array_due is not None:next_at=min(next_at,array_due)
+    from native_yihua_dayin_owner import next_due as yihua_dayin_due
+    dayin_due=yihua_dayin_due(e,now)
+    if dayin_due is not None:next_at=min(next_at,dayin_due)
+    from native_xueyi_autonomous import next_due as sister_autonomous_due
+    sister_due=sister_autonomous_due(e,now)
+    if sister_due is not None:next_at=min(next_at,sister_due)
+    e._career_tick_cursor=dict(at=now,next_at=next_at,in_combat=in_combat,
+        scope=e.scope,profile=profile_fingerprint(e.profile))
+
+def _battle_quiet(e,facts):
+    """battle_state_protocol.sync_owned_combat 不发送也不改写它已发送的状态。
+
+    战斗中只有 sent2 保持安静；脱战后只有 sent2 才是需要补发一次的真实转换，
+    其余(含脱战后残留的 sent0)都只返回空 packets。残留发送值被真实回读确认
+    非2 时 sync_owned_combat 会清掉它，那一次仍走原事务，之后才是纯空转。
+    """
+    sent=e._battle_sync_state
+    if facts['owned_combat']is True:return sent==2
+    if sent==2:return False
+    sample=facts.get('native_status',{}).get('battle',{})
+    observed=sample.get('actor_state')if sample.get('known')is True else None
+    return sent is None or observed is None or observed==2
+
+def _tick_ledger(state,after,batch):
+    """本次空转 Tick 相对原状态唯一允许的差异：自己的事件去重账本追加。
+
+    Draft.finish 对每条非重复事件把自身事件 key 追加进有界 once 账本，
+    所以空转 Tick 的状态变化只有这一条。任何其它键/职业/状态不同都返回 None，
+    继续走原完整事务；账本内容逐项按原 finish 规则比对，不做宽松放行。
+    """
+    events=batch.events
+    if len(events)!=1 or events[0][0]!='tick'or events[0][2]:return None
+    if len(after)!=len(state):return None
+    for key,value in state.items():
+        if key in(NAMESPACE,'version'):continue
+        if key not in after or after[key]!=value:return None
+    before=state.get(NAMESPACE);now=after.get(NAMESPACE)
+    if type(before)is not dict or type(now)is not dict or set(before)!=set(now):return None
+    name=str(batch.career)
+    for key,value in before.items():
+        if key!=name and now[key]!=value:return None
+    row=before.get(name);grown=now.get(name)
+    if type(row)is not dict or type(grown)is not dict or set(row)!=set(grown):return None
+    for key,value in row.items():
+        if key!='once'and grown[key]!=value:return None
+    once=row.get('once');appended=grown.get('once')
+    if type(once)is not list or type(appended)is not list:return None
+    if appended!=(once+[events[0][1]])[-512:]:return None
+    return name,appended
+
+def _idle(e,owner,facts,state,after,batch,changed,routed,deferred,evaluation_deferred,motions,draft,shared_field):
+    """大世界纯空转：0动作、0资源/状态变化、0视图、0位移、0发包、0 Store写入。
+
+    Every skipped later stage (prepare_actions quote/deep-copy,validate,Store
+    write,installed) is proven content-equal and packet-free here before it is
+    skipped. 唯一保留的是原 Draft 自身的有界事件去重账本(Draft.finish 对每条
+    事件都会追加),不保留它就会改变后续同事件重复判定。话本 private facts
+    和任何真实动作/状态转换仍走原完整事务;测试面严格行为不变。
+    """
+    if os.environ.get('TD_DEFERRED_SAVE')!='1'or shared_field is not None:return False
+    if facts['private']or changed or batch.actions or routed or deferred or evaluation_deferred:return False
+    if any(value is not None for value in motions):return False
+    status=state.get('status',{})
+    # 已存在的效果租约/控制位移各有自己的到期清理与位移安装，不在空转范围内。
+    if facts.get('daquying_peers')or status.get('career_effect_leases')or status.get('career_controls'):return False
+    ledger=_tick_ledger(state,after,batch)
+    if ledger is None:return False
+    if facts.get('remote_image_incoming'):return False
+    if not _battle_quiet(e,facts):return False
+    # 以下owner/服务在场时各自持有独立的安装、清理或写入副作用，仍走原事务。
+    if getattr(owner.c,'career_image_owner',None)is not None:return False
+    if getattr(owner.c,'sister_owner',None)is not None:return False
+    if getattr(owner,'document_mechanics',None)is not None:return False
+    if getattr(owner,'drunk_scope',None)is not None:return False
+    if any(getattr(owner,key,None)is not None for key in ('manor_guard_side','league_instance','xiaoye_scope','feitian_scope','haihe_scope')):return False
+    from native_changsheng_shadow_owner import get as shadow_owner
+    if shadow_owner(owner,e)is not None:return False
+    views=sequence.prepare_views(e,state,facts,cooldowns=owner.cooldowns)
+    if views is not None and(views.packets or views.after!=views.before):return False
+    from native_career_speed_runtime import prepare as prepare_speed
+    if prepare_speed(owner,e,state,facts,draft,())is not None:return False
+    return ledger
+
 @dataclass(frozen=True)
 class Tick:
     seal:object
@@ -352,10 +441,11 @@ def _payload(p):
     fields=_payload_fields(p)
     if (p.payload_snapshot and p.payload_sha256==p.payload_snapshot[1]
         and _serialized_hash(fields)==p.payload_snapshot[0]):return p.payload_snapshot[1]
-    return _hash(fields)
+    return _rs_hash_py_graph(fields) if _rs_hash_py_graph is not None else _hash(fields)
 
 def _seal_tick(p):
-    fields=_payload_fields(p);signature=_hash(fields)
+    fields=_payload_fields(p)
+    signature=_rs_hash_py_graph(fields) if _rs_hash_py_graph is not None else _hash(fields)
     return replace(p,payload_sha256=signature,payload_snapshot=(_serialized_hash(fields),signature))
 
 def _shared_tick_event(e,context=None):
@@ -388,7 +478,7 @@ def _shared_tick_event(e,context=None):
     return events[0][0],min((deadline for _,deadline in events if deadline is not None),default=None)
 
 
-def _prepare(e,*,shared_field=None,npc_position_at=None):
+def _prepare(e,*,shared_field=None,npc_position_at=None,idle_tick=False):
     if not can_poll(e):return None
     owner=_owner(e);context=_snapshot(owner,e,npc_position_at=npc_position_at);bind(owner,e,context)
     if e.scope is not None and e.scope!=context['scope']:raise ValueError('Career tick scope lifecycle changed')
@@ -472,7 +562,19 @@ def _prepare(e,*,shared_field=None,npc_position_at=None):
             draft=sister.after_store_state
     from native_tianxiang_follow_motion import prepare as prepare_tianxiang_follow
     after,tianxiang_follow_motion=prepare_tianxiang_follow(e,after,facts,draft)
-    qctx=copy.deepcopy(facts);qctx.update(store_draft=draft)
+    # 只有 Entry.poll 这条只回包的入口就地结清已证明空的 Tick；prepare() 的契约
+    # 仍然回一份密封 Tick，话本 staged action 与全部既有调用方保持原样。
+    idle=_idle(e,owner,facts,state,after,batch,changed,routed,deferred,evaluation_deferred,
+               (puppet,return_motion,yihua_return_motion,sister,tianxiang_follow_motion),draft,shared_field)if idle_tick else False
+    if idle:
+        # 纯空转：跳过 prepare_actions 的整份状态深拷贝/验签、Store 写入与安装，
+        # 只按原 Draft.finish 追加本次事件去重账本并推进原游标；
+        # Store 内容与全部外部状态逐键未变。
+        career,once=idle
+        e.state[NAMESPACE][career]['once']=once
+        _settle_cursor(e,facts['now'],facts['in_combat'])
+        return None
+    qctx=_clone_plain(facts);qctx.update(store_draft=draft)
     if tianxiang_serial is not None:qctx['_career_allocator_start']=tianxiang_serial
     if sister is not None:qctx['_career_allocator_start']=sister.serial_after
     qctx['powers']=dict(facts['powers']);qctx['powers'].update(changed)
@@ -635,8 +737,8 @@ def _prepare(e,*,shared_field=None,npc_position_at=None):
         packets.extend(weiming_packets(action))
     if changed:packets.append(build_unit_powers(e.actor,powers=changed))
     packets.extend(build_unit_dead(d['target'],timestamp=int(time.time()))for d in action.death_requests)
-    p=Tick(_SEAL,owner,e,copy.deepcopy(context),facts,batch,action,draft,changed,tuple(deaths),views,tuple(packets),
-        evaluation_deferred+deferred+tuple(action.unexecuted_deferred),copy.deepcopy(getattr(e,'_career_tick_cursor',None)),'')
+    p=Tick(_SEAL,owner,e,_clone_plain(context),facts,batch,action,draft,changed,tuple(deaths),views,tuple(packets),
+        evaluation_deferred+deferred+tuple(action.unexecuted_deferred),_clone_plain(getattr(e,'_career_tick_cursor',None)),'')
     p=replace(p,return_motion=return_motion)
     p=replace(p,yihua_return_motion=yihua_return_motion)
     p=replace(p,tianxiang_follow_motion=tianxiang_follow_motion)
@@ -765,18 +867,7 @@ def installed(p,*,action=None):
     packets.extend(install_dayin_motion(owner,e,p.dayin_motion))
     packets.extend(install_array_motion(owner,e,p.xueyi_motion))
     packets.extend(install_array_motion(owner,e,p.fusion_motion))
-    next_at=_next_due(p.context['now'],e.state,e.profile['id'],e=e)
-    from native_shaolin_array_owner import next_due as shaolin_array_due
-    array_due=shaolin_array_due(e,p.context['now'])
-    if array_due is not None:next_at=min(next_at,array_due)
-    from native_yihua_dayin_owner import next_due as yihua_dayin_due
-    dayin_due=yihua_dayin_due(e,p.context['now'])
-    if dayin_due is not None:next_at=min(next_at,dayin_due)
-    from native_xueyi_autonomous import next_due as sister_autonomous_due
-    sister_due=sister_autonomous_due(e,p.context['now'])
-    if sister_due is not None:next_at=min(next_at,sister_due)
-    e._career_tick_cursor=dict(at=p.context['now'],next_at=next_at,in_combat=p.context['in_combat'],
-        scope=e.scope,profile=profile_fingerprint(e.profile))
+    _settle_cursor(e,p.context['now'],p.context['in_combat'])
     from battle_state_protocol import sync_owned_combat
     packets.extend(sync_owned_combat(e,p.context['owned_combat'],p.context.get('native_status',{}).get('battle',{})))
     from native_career_image_transfer import installed_tick as deliver_remote_image_receipts
@@ -934,7 +1025,7 @@ def poll(e):
             # Compare moving NPCs at one time inside this synchronous tick.
             # Validation still reads the live path, generation and HP.
             npc_position_at=owner.clock() if private else None
-            return commit(_prepare(e,npc_position_at=npc_position_at),npc_position_at=npc_position_at)
+            return commit(_prepare(e,npc_position_at=npc_position_at,idle_tick=True),npc_position_at=npc_position_at)
     except (ValueError,OSError)as exc:
         owner=_owner(e)
         if owner is not None:owner.emit('career_description_tick_rejected',career=e.profile['id'],reason=str(exc),policy=POLICY)

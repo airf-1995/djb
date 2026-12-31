@@ -47,9 +47,11 @@ def _pending(e,root,key,context):
 
 def route(e,actions,state,context):
  """Called inside the one detached ActionOwner before its Store write."""
- out=copy.deepcopy(state);result=[];now=context.get('now',e.clock())
+ from native_career_state_patch import clone_plain
+ if not actions:return clone_plain(state),[]
+ out=clone_plain(state);result=[];now=context.get('now',e.clock())
  for original in actions:
-  a=copy.deepcopy(original)
+  a=clone_plain(original)
   if a['kind']=='end_sequence_control_immunity'and a.get('reason')=='expired_kuang_channel':
    leases=out.get('status',{}).get('career_effect_leases',{}).values()
    if any(lease.get('source')==19108001 and lease.get('cast_key')==a.get('cast_key')

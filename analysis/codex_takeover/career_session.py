@@ -41,6 +41,7 @@ import social_actor_protocol
 
 GROUP_NOTICE_INTERVAL = 5 * 60
 GROUP_NOTICE_TEXT = '游戏群t.me/tdjlq2 ,联系群主crazylock'
+LIVE_FREE_NOTICE_TEXT = '【免费开源声明】本离线端由二狗在 GitHub 免费维护更新，绝无闲鱼/淘宝收费代理！如花钱购买说明遇倒卖，请直接申请退款。免费更新：https://github.com/fortuneCookieGO/idaodao'
 
 def create_career_handlers(candidate,emit,*,terrain=None,autoselect_actor=None,team_registry=None,youyu_casts=None,player_combat=None,partner_record_projection=None):
     from native_gameplay import Skills,Items,HERE
@@ -2351,6 +2352,12 @@ def create_career_handlers(candidate,emit,*,terrain=None,autoselect_actor=None,t
                         packets.extend(initial_idle_slots(store,self.role['actor_id']))
                         packets.extend(head_print_sync(store.state,store.wall_clock()))
                         if os.environ.get('TD_FAST_MOVEMENT')=='1':
+                            if not getattr(self,'_live_free_notice_sent',False):
+                                self._live_free_notice_sent=True
+                                from native_system_chat import build_screen_notice,build_system_chat
+                                _notice_ts=int(store.wall_clock())
+                                packets.append(build_system_chat(LIVE_FREE_NOTICE_TEXT,server_time=_notice_ts))
+                                packets.append(build_screen_notice(LIVE_FREE_NOTICE_TEXT,server_time=_notice_ts))
                             from native_head_print import RANK_BOARDS,actor_update as head_print_actor_update,effective as effective_head_prints
                             if store.state.head_print:
                                 _,_,_hp_shown=effective_head_prints(store.state.head_print,store.wall_clock())
@@ -2767,14 +2774,15 @@ def create_career_handlers(candidate,emit,*,terrain=None,autoselect_actor=None,t
                 if self.roles.face.gender_delivery is not None:return
         def iter_replies(self):
             if self.scene_ready and self.next_group_notice is not None:
+                _live_notice=LIVE_FREE_NOTICE_TEXT if os.environ.get('TD_FAST_MOVEMENT')=='1' else None
                 if self.achievements.shengyuan_due is not None:
-                    yield from self.achievements.shengyuan_notices('咸鱼都是倒卖，后续更新'+GROUP_NOTICE_TEXT)
+                    yield from self.achievements.shengyuan_notices(_live_notice or ('咸鱼都是倒卖，后续更新'+GROUP_NOTICE_TEXT))
                 store=self.active[2].store
                 now=store.mono_clock()
                 if now>=self.next_group_notice:
                     from native_system_chat import build_system_chat
                     self.next_group_notice=now+GROUP_NOTICE_INTERVAL
-                    yield build_system_chat(GROUP_NOTICE_TEXT,server_time=int(store.wall_clock()))
+                    yield build_system_chat(_live_notice or GROUP_NOTICE_TEXT,server_time=int(store.wall_clock()))
             if self.role and self.roles.face.gender_delivery is not None:
                 with self.gender_change_guard():
                     packets=self.poll_role_face()

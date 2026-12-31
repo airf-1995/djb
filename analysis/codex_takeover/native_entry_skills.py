@@ -1362,7 +1362,9 @@ class EntrySkills:
             for target,buffs in list(self.state['buffs'].items()):
                 for bid,row in list(buffs.items()):
                     if action_now(self)>=row['until']:
-                        if before_expiry is None:before_expiry=copy.deepcopy(self.state)
+                        if before_expiry is None:
+                            from native_career_state_patch import clone_plain
+                            before_expiry=clone_plain(self.state)
                         if row.get('native'):expired.append(build_buff_remove(int(target),row['id'],row['serial']))
                         del buffs[bid]
                 if not buffs:del self.state['buffs'][target]

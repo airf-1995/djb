@@ -12,8 +12,8 @@ payloads absent from these original client rows remain explicitly unsupported.
 """
 from __future__ import annotations
 
-import copy
 from functools import lru_cache
+from native_career_state_patch import clone_plain
 import hashlib
 import json
 import math
@@ -230,18 +230,18 @@ def overlay(profile, row):
     before runtime guard/planning uses the row, after that scalar composition.
     The complete diagnostic list must remain visible to the feature audit.
     """
-    return _overlay_owned(profile, copy.deepcopy(row))
+    return _overlay_owned(profile, clone_plain(row))
 
 
 def _overlay_owned(profile, out):
     """仅消费本模块刚创建的独立副本；公开入口仍隔离调用方行。"""
     previous = out.pop('_knack_semantics', None)
     if previous:
-        out = copy.deepcopy(previous['original_row'])
-    base = copy.deepcopy(out)
+        out = clone_plain(previous['original_row'])
+    base = clone_plain(out)
     applied = []
     unsupported = []
-    gcd = copy.deepcopy(out.get('effective_knack_gcd', {}))
+    gcd = clone_plain(out.get('effective_knack_gcd', {}))
     for definition, tail in selected(profile, out):
         kind = definition['type']
         did = definition['id']
@@ -268,7 +268,7 @@ def _overlay_owned(profile, out):
                     unsupported.append(dict(row_id=did, field=field, reason='callback numeric add/mul not interpreted'))
                     continue
                 current = out.setdefault('functions', {}).setdefault(function, dict(null=True, frames=[]))
-                incoming = copy.deepcopy(tail['functions'][function])
+                incoming = clone_plain(tail['functions'][function])
                 for frame in incoming['frames']:
                     frame['_knack_source'] = dict(row_id=did, group_id=definition['group_id'],
                                                  field=field, frame_index=frame['index'])
@@ -284,7 +284,7 @@ def _overlay_owned(profile, out):
                 # Preserve exact operands in a dedicated view. The current
                 # native cooldown encoder only supports captured type1 CD, so
                 # this module does not invent a GCD wire or group remapping.
-                gcd[key] = dict(row_id=did, operation=kind, operands=copy.deepcopy(tail[key]))
+                gcd[key] = dict(row_id=did, operation=kind, operands=clone_plain(tail[key]))
                 unsupported.append(dict(row_id=did, field=field,
                     reason='GCD operands decoded; authoritative shared GCD guard/wire consumption still required'))
             else:
@@ -315,9 +315,9 @@ def unsupported_callbacks(row, *, conditions, operations):
             for label, allowed in (('conditions', conditions), ('operations', operations)):
                 for index, cell in enumerate(frame.get(label, ())):
                     if cell['operation_name'] not in allowed:
-                        out.append(dict(function=name, source=copy.deepcopy(source),
+                        out.append(dict(function=name, source=clone_plain(source),
                                         cell_kind=label, cell_index=index,
-                                        cell=copy.deepcopy(cell)))
+                                        cell=clone_plain(cell)))
     return out
 
 
@@ -330,27 +330,27 @@ def runtime_row_overlay(profile, out, current_profile_row=None):
     retain current damage/cast/range words and the full runtime callbacks.
     Neither argument is mutated. Repeating this helper is also idempotent.
     """
-    runtime = copy.deepcopy(out)
+    runtime = clone_plain(out)
     prior = runtime.pop('_knack_semantics', None)
     if prior:
         # A row returned by this helper retained its complete callback base.
-        runtime = copy.deepcopy(prior['original_row'])
+        runtime = clone_plain(prior['original_row'])
     current = current_profile_row or {}
     original = current.get('_knack_semantics', {}).get('original_row')
     if original is not None:
         if original.get('id') != runtime.get('id'):
             raise ValueError('runtime and composed Knack row identity mismatch')
         if 'cdLength' in original:
-            runtime['cdLength'] = copy.deepcopy(original['cdLength'])
+            runtime['cdLength'] = clone_plain(original['cdLength'])
         else:
             runtime.pop('cdLength', None)
         selection = runtime.setdefault('selection', {})
         if 'distanceMax' in original.get('selection', {}):
-            selection['distanceMax'] = copy.deepcopy(original['selection']['distanceMax'])
+            selection['distanceMax'] = clone_plain(original['selection']['distanceMax'])
         else:
             selection.pop('distanceMax', None)
         if 'effective_knack_gcd' in original:
-            runtime['effective_knack_gcd'] = copy.deepcopy(original['effective_knack_gcd'])
+            runtime['effective_knack_gcd'] = clone_plain(original['effective_knack_gcd'])
         else:
             runtime.pop('effective_knack_gcd', None)
     return _overlay_owned(profile, runtime)

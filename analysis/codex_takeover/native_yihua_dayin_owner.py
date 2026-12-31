@@ -123,8 +123,9 @@ def _due(e,f,context):
  return r,r['index']<MAX_PULSES and context['now']>=r['next']and context['now']<f.until
 
 def prepare_tick(e,state,facts,registry):
- out=copy.deepcopy(state);actions=[]
- if not enabled(e):return out,actions
+ if not enabled(e):return state,[]
+ from native_career_state_patch import clone_plain
+ out=clone_plain(state);actions=[]
  try:f,row=_field(e,registry.owner,facts)
  except ValueError:
   # Ground/transport/follow gaps suspend,not fake arrival or backfill. The

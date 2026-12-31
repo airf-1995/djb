@@ -81,6 +81,16 @@ def catalog(controller,row):
 
 
 def profile_key(controller):
+    import os
+    if os.environ.get('TD_DEFERRED_SAVE') == '1':
+        rev = controller._row_profile_revision
+        ref = controller.profile
+        cached = controller.__dict__.get('_phase_profile_pickle_cache')
+        if cached is not None and cached[0] is ref and cached[1] == rev:
+            return cached[2]
+        data = pickle.dumps(ref, protocol=5)
+        controller._phase_profile_pickle_cache = (ref, rev, data)
+        return data
     scopes=controller.__dict__.get('_row_projection_scopes')
     if not scopes:return pickle.dumps(controller.profile,protocol=5)
     scope=scopes[-1]
@@ -101,10 +111,13 @@ def resolution(controller,row):
     key_data=profile_key(controller)
     cached=controller.__dict__.get('_career_damage_resolution_cache')
     if cached is None or cached[0]!=key_data:
-        cached=(key_data,OrderedDict());controller._career_damage_resolution_cache=cached
-    rows=cached[1];key=pickle.dumps(node,protocol=5)
+        cached=(key_data,OrderedDict(),[None]);controller._career_damage_resolution_cache=cached
+    rows=cached[1];base_holder=cached[2];key=pickle.dumps(node,protocol=5)
     if key not in rows:
-        _,leaves,notes=_overlay(pickle.loads(_profile_catalog(key_data)),node)
+        if base_holder[0] is None:base_holder[0]=pickle.loads(_profile_catalog(key_data))
+        base=base_holder[0]
+        # 复用已反序列化目录；nodes 浅拷贝保证基础目录不被本次 overlay 改写。
+        _,leaves,notes=_overlay(dict(base,nodes=dict(base['nodes'])),node)
         rows[key]=(leaves,notes)
         if len(rows)>128:rows.popitem(last=False)
     else:rows.move_to_end(key)

@@ -282,6 +282,95 @@ class TestTaibaiHuifengInstantCastAndKnack(unittest.TestCase):
         finally:
             h.doCleanups()
 
+    def test_08_taibai_jianlv_xp_live_motion_attaches_forward_ev31(self):
+        from unittest.mock import patch
+        from native_career_motion_owner import _events
+        from static.skill_semantics import test_taibai_current_description as desc_fixture
+
+        with patch.dict(os.environ, {'TD_FAST_MOVEMENT': '1'}):
+            desc_fixture.CurrentDescriptionTests.setUpClass()
+            case = desc_fixture.CurrentDescriptionTests()
+            try:
+                f, e = case.ready()
+                x, y, z, l = f.f.terrain.point
+                f.r.boss['physical'] = (x + 5000, y, z, l)
+                f.r.boss['wire'] = (x + 5000, y, 10, l)
+                f.effect.powers[4] = (1000, 1000)
+                f.f.store.state.powers[4] = (1000, 1000)
+                packets = list(f.route(16400000, 9501))
+                self.assertTrue(e.last_result['accepted'], e.last_result)
+                for _ in range(75):
+                    f.clock.advance(0.1)
+                    packets.extend(f.r.accepted(f.skills.poll_replies()))
+
+                by_skill = {}
+                for p in packets:
+                    if len(p) >= 46 and int.from_bytes(p[4:8], 'big') == 0x15f and int.from_bytes(p[35:37], 'big') == 0x101:
+                        by_skill[int.from_bytes(p[12:16], 'big')] = p
+
+                expected_dx = {16400003: 249, 16400004: 96, 16400013: 466}
+                for sid, exp_dx in expected_dx.items():
+                    self.assertIn(sid, by_skill, f'missing 0x15f for {sid}: {sorted(by_skill)}')
+                    move_evs = [ev for ev in _events(by_skill[sid]) if ev[0] == 31]
+                    self.assertEqual(len(move_evs), 1, f'sid={sid} expected 1 ev31, got {len(move_evs)}')
+                    ev31 = move_evs[0]
+                    self.assertEqual(ev31[4], 2)
+                    x0 = int.from_bytes(ev31[5:8], 'big')
+                    x1 = int.from_bytes(ev31[15:18], 'big')
+                    self.assertEqual(x1 - x0, exp_dx, f'sid={sid} dx={x1 - x0} != {exp_dx}')
+
+                self.assertIn(16400014, by_skill)
+                self.assertEqual([ev for ev in _events(by_skill[16400014]) if ev[0] == 31], [])
+            finally:
+                case.doCleanups()
+
+    def test_09_tianfeng_five_hit_prebuffer_and_world_combo(self):
+        from unittest.mock import patch
+        from native_career_cast_bridge import PRECAST_TOLERANCE, TIANFENG_PRECAST_TOLERANCE
+        from static.skill_semantics import test_taibai_current_area as public_fixture
+
+        self.assertEqual(PRECAST_TOLERANCE, 0.03)
+        self.assertEqual(TIANFENG_PRECAST_TOLERANCE, 0.17)
+        with patch.dict(os.environ, {'TD_FAST_MOVEMENT': '1'}):
+            public_fixture.CurrentAreaTests.setUpClass()
+            h = public_fixture.CurrentAreaTests()
+            try:
+                f, w, e, place = h.ready(None)
+                f.c.fashion_summons.clock = f.f.clock
+                target = f.f.target()
+                steps = (0.667 - 0.16, 0.433 - 0.07, 0.533 - 0.09, 0.767 - 0.16)
+                for i in range(5):
+                    place(w, target, f.f.terrain.pos, 200 if i == 0 else 480, 0)
+                    raw = public_fixture.spatial.public.fixture.request(16101001, 9601 + i, target, direction=0.0)
+                    self.assertIsNone(w.preflight(0x172, raw), f'Hit {i+1} preflight rejected')
+                    pkts = f.skills.handle_request(0x172, raw)
+                    w.accepted(pkts)
+                    w.accepted(f.skills.poll_replies())
+                    self.assertTrue(e.last_result['accepted'], f'Hit {i+1} rejected: {e.last_result}')
+                    if i < 4:
+                        f.f.clock.now += steps[i]
+                        w.accepted(f.skills.poll_replies())
+
+                # 清冷却后再测提前 467ms（超过 170ms 容差）必须被拒
+                f.f.clock.now += 25.0
+                w.accepted(f.skills.poll_replies())
+                place(w, target, f.f.terrain.pos, 200, 0)
+                raw1 = public_fixture.spatial.public.fixture.request(16101001, 9611, target, direction=0.0)
+                self.assertIsNone(w.preflight(0x172, raw1))
+                w.accepted(f.skills.handle_request(0x172, raw1))
+                w.accepted(f.skills.poll_replies())
+                self.assertTrue(e.last_result['accepted'])
+
+                f.f.clock.now += 0.20
+                place(w, target, f.f.terrain.pos, 480, 0)
+                raw2 = public_fixture.spatial.public.fixture.request(16101001, 9612, target, direction=0.0)
+                pref = w.preflight(0x172, raw2)
+                if pref is None:
+                    f.skills.handle_request(0x172, raw2)
+                    self.assertFalse(e.last_result['accepted'])
+            finally:
+                h.doCleanups()
+
 
 if __name__ == '__main__':
     unittest.main()

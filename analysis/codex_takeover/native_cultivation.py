@@ -610,10 +610,14 @@ class Cultivation:
             if key=='affix' and mid in (0x4346,0x437b):return []
             failure=getattr(adapter,'failure',None)
             if failure and request is not None:
+                cultivation=self.mall.store.state.cultivation
                 try:
-                    return packets(failure(request,str(error),store.state.cultivation.get(key)))
+                    return packets(failure(request,str(error),cultivation.get(key),cultivation.get('jingmai')))
                 except TypeError:
-                    return packets(failure(request,str(error)))
+                    try:
+                        return packets(failure(request,str(error),cultivation.get(key)))
+                    except TypeError:
+                        return packets(failure(request,str(error)))
             return []
 
     def handle_equipment_transfer(self,inner):

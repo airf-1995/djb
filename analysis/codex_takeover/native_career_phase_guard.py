@@ -43,7 +43,11 @@ def invoke(owner,e,packet,callback):
     prior=queue.get(packet)
     if prior and io_now<prior['next_at']:return []
     store=owner.store.state
-    before=copy.deepcopy((e.state,e.serial,e.scope,e.generation,owner.rng.getstate()))
+    from native_career_state_patch import _rs_hash_py_graph
+    if _rs_hash_py_graph is not None:
+        before=_rs_hash_py_graph((e.state,e.serial,e.scope,e.generation,owner.rng.getstate()))
+    else:
+        before=copy.deepcopy((e.state,e.serial,e.scope,e.generation,owner.rng.getstate()))
     scope=[e._row_profile_revision,None];e._row_projection_scopes.append(scope)
     try:result=callback(owner,packet)
     except (OSError,ValueError)as error:
@@ -56,7 +60,8 @@ def invoke(owner,e,packet,callback):
         if isinstance(error,OSError) and current_action(owner) is not None:
             raise
         attempts=1+(prior['attempts']if prior else 0)
-        unchanged=(e.state,e.serial,e.scope,e.generation,owner.rng.getstate())==before
+        current_tuple=(e.state,e.serial,e.scope,e.generation,owner.rng.getstate())
+        unchanged=(_rs_hash_py_graph(current_tuple)==before) if _rs_hash_py_graph is not None else (current_tuple==before)
         retry=(isinstance(error,(OSError,StaleOwnerPosition))and unchanged and attempts<4
                and e.authorize(packet)is phase and now+.25<deadline(e,packet,phase,now))
         owner.emit('career_description_phase_exception',root=phase['root'],flow=phase['flow'],

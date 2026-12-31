@@ -11,7 +11,7 @@ from collections import OrderedDict
 from pathlib import Path
 from functools import lru_cache
 import copy,hashlib,json,math,os,pickle,struct
-from native_career_state_patch import make,apply,_freeze
+from native_career_state_patch import make,apply,_freeze,clone_plain as _clone_plain,_rs_hash_py_graph
 from native_career_mechanic_state import profile_fingerprint
 from native_career_target_registry import bind as bind_targets,selected,validate as validate_target,point,same_walk
 from native_player_combat_targets import PlayerTarget
@@ -54,7 +54,8 @@ def _same_action_target(target,original):
     return target.node is original.node
 
 
-def _hash(v):return hashlib.sha256(repr(_freeze(v)).encode('utf8')).hexdigest()
+def _hash(v):
+    return _rs_hash_py_graph(v) if _rs_hash_py_graph is not None else hashlib.sha256(repr(_freeze(v)).encode('utf8')).hexdigest()
 def _number(v,label,lo=-1e12,hi=1e12):
     if type(v)not in(int,float)or not math.isfinite(v)or not lo<=v<=hi:raise MotionRejected('Invalid motion '+label)
     return v
@@ -138,7 +139,7 @@ def authorize_phase(owner,e,packet,phase,context):
     plan=(e.pending or{}).get('plan')
     if not plan or(plan.get('spell'),plan.get('flow'),plan.get('generation'))!=(phase['root'],phase['flow'],e.generation):plan=None
     return Authority(_SEAL,owner,e,tuple(context['scope']),'phase',phase['root'],phase['skill'],phase['flow'],e.generation,phase['ordinal'],packet,direction,
-        behavior,phase,plan,copy.deepcopy(context),e.generation,_hash(row),_stamp(e))
+        behavior,phase,plan,_clone_plain(context),e.generation,_hash(row),_stamp(e))
 def authorize_cast(owner,e,plan,context,*,ordinal=1):
     from native_career_cast_bridge import validate_plan
     cast=validate_plan(e,plan,context)
@@ -148,7 +149,7 @@ def authorize_cast(owner,e,plan,context,*,ordinal=1):
     rows=_packet_identity(packet,e,stage.get('wire_skill',stage['skill']),plan['flow'])
     behavior=next((int.from_bytes(v[1:5],'big')for v in rows if v[0]==59),stage.get('override')or stage.get('behavior',0))
     return Authority(_SEAL,owner,e,tuple(context['scope']),'cast',plan['spell'],stage['skill'],plan['flow'],plan['generation'],ordinal,packet,
-        _number(plan['direction'],'original direction'),behavior,None,plan,copy.deepcopy(context),e.generation,_hash(stage['row']),_stamp(e))
+        _number(plan['direction'],'original direction'),behavior,None,plan,_clone_plain(context),e.generation,_hash(stage['row']),_stamp(e))
 def _authority(a,after_store=False):
     from native_tianxiang_follow_motion import Authority as FollowAuthority,validate_authority as validate_follow
     if type(a)is FollowAuthority:return validate_follow(a,after_store=after_store)
