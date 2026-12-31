@@ -1,0 +1,43 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "Data.Table.Child.ChildPostCardCollectTable",
+    "Version": "1"
+  },
+  {
+    "tag": "m_vecCard",
+    "m_iId": "1",
+    "m_iCardCount": "25",
+    "m_iRewardId": "100001"
+  },
+  {
+    "tag": "m_vecCard",
+    "m_iId": "1",
+    "m_iCardCount": "40",
+    "m_iRewardId": "100002"
+  },
+  {
+    "tag": "m_vecCard",
+    "m_iId": "1",
+    "m_iCardCount": "50",
+    "m_iRewardId": "100003"
+  },
+  {
+    "tag": "m_vecCard",
+    "m_iId": "1",
+    "m_iCardCount": "60",
+    "m_iRewardId": "100004"
+  },
+  {
+    "tag": "m_vecCard",
+    "m_iId": "1",
+    "m_iCardCount": "75",
+    "m_iRewardId": "100005"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "Data.Table.Child.ChildPostCardCollectTable",
+    "mFullName": "Data.Table.Child.ChildPostCardCollectTable",
+    "mFlags": "1024"
+  }
+]

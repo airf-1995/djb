@@ -97,8 +97,9 @@ class AllCareersBasicGcdAndResourceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     checked_snapshot(owner, entry, req, lambda o, r: ctx, True)
 
-                # Advance past GCD -> MUST accept!
-                clk.advance(g0['duration_ms'] / 1000.0 + 0.05)
+                # Advance past all active GCD groups -> MUST accept!
+                max_active_ms = max(g['duration_ms'] for g in b1['groups'] if g['factor'] > 0)
+                clk.advance(max_active_ms / 1000.0 + 0.05)
                 _, accepted_bind = checked_snapshot(owner, entry, req, lambda o, r: ctx, True)
                 self.assertIsNotNone(accepted_bind)
 
@@ -175,6 +176,103 @@ class AllCareersBasicGcdAndResourceTests(unittest.TestCase):
             clk.advance(1.0)
             self.assertEqual(restorer.poll(), [])
             self.assertEqual(effect.powers[9][0], 1000)
+
+    def test_3_roll_live_gcd_700ms_and_group9_respect(self):
+        prof = dict(self.profiles[1], _description_semantics_enabled=True)
+        clk = _Clock(4000.0)
+        entry = EntrySkills(0x10000034fa301, prof, clock=clk)
+        scope = (entry.actor, 10010, 'd' * 32, 0)
+        entry.scope = scope
+        entry.state = entry.fresh_state(scope)
+        summons = _DummySummons(clk)
+        owner = types.SimpleNamespace(c=types.SimpleNamespace(fashion_summons=summons))
+        ctx = dict(scope=scope)
+
+        # Offline mode keeps roll binding as None
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('TD_FAST_MOVEMENT', None)
+            _, b_off = checked_snapshot(owner, entry, dict(spell=1107002, flow=1, target=0), lambda o, r: ctx, True)
+            self.assertIsNone(b_off)
+
+        with patch.dict(os.environ, {'TD_FAST_MOVEMENT': '1'}):
+            _, roll_b = checked_snapshot(owner, entry, dict(spell=1107002, flow=2, target=0), lambda o, r: ctx, True)
+            self.assertIsNotNone(roll_b)
+            by_id = {g['id']: (int(g['duration_ms']), g['factor']) for g in roll_b['groups']}
+            self.assertEqual(by_id, {0: (500, 0.0), 9: (500, 1.0), 10: (700, 1.0)})
+            summons.install(entry.actor, roll_b, clk())
+
+            # Roll -> Roll rejected at 650ms (< 700ms - 30ms), accepted at 700ms
+            clk.advance(0.65)
+            with self.assertRaises(ValueError):
+                checked_snapshot(owner, entry, dict(spell=1107003, flow=3, target=0), lambda o, r: ctx, True)
+            clk.advance(0.05)
+            _, roll_b2 = checked_snapshot(owner, entry, dict(spell=1107003, flow=4, target=0), lambda o, r: ctx, True)
+            self.assertIsNotNone(roll_b2)
+            summons.install(entry.actor, roll_b2, clk())
+
+            # Roll -> Skill rejected at 400ms (< 500ms - 30ms), accepted at 500ms
+            clk.advance(0.40)
+            with self.assertRaises(ValueError):
+                checked_snapshot(owner, entry, dict(spell=16105001, flow=5, target=0), lambda o, r: ctx, True)
+            clk.advance(0.10)
+            _, sk_b = checked_snapshot(owner, entry, dict(spell=16105001, flow=6, target=0), lambda o, r: ctx, True)
+            self.assertIsNotNone(sk_b)
+
+            # Skill with g0=1000ms & g9=300ms: roll blocked at 200ms (g9), allowed at 350ms (ignores g0!)
+            clk.advance(2.0)
+            summons.install(entry.actor, dict(id=16103001, groups=[
+                dict(id=0, duration_ms=1000, factor=1.0),
+                dict(id=9, duration_ms=300, factor=1.0),
+            ]), clk())
+            clk.advance(0.20)
+            with self.assertRaises(ValueError):
+                checked_snapshot(owner, entry, dict(spell=1107001, flow=7, target=0), lambda o, r: ctx, True)
+            clk.advance(0.15)
+            _, roll_cancel = checked_snapshot(owner, entry, dict(spell=1107001, flow=8, target=0), lambda o, r: ctx, True)
+            self.assertIsNotNone(roll_cancel)
+
+    def test_4_wegame_1229_actor_enter_skill_skin_tail_and_b2_live_pose(self):
+        import json
+        from native_raid_actor_protocol import build_enter
+        from native_b2_showcase import B2Showcase
+
+        data = json.loads((HERE / 'offline_roles.json').read_text(encoding='utf-8'))
+        roles = data.get('roles', data) if isinstance(data, dict) else data
+        if isinstance(roles, dict):
+            roles = list(roles.values())
+        role = next(r for r in roles if isinstance(r, dict) and 'model' in r)
+
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('TD_FAST_MOVEMENT', None)
+            p_off = build_enter(
+                role, (1000, 2000, 500, 0), direction=0.0,
+                speed_info=(500, 500, 500, 500, 0), powers={0: (10000, 10000)}, equipment=[0] * 51,
+            )
+        with patch.dict(os.environ, {'TD_FAST_MOVEMENT': '1'}):
+            p_live = build_enter(
+                role, (1000, 2000, 500, 0), direction=0.0,
+                speed_info=(500, 500, 500, 500, 0), powers={0: (10000, 10000)}, equipment=[0] * 51,
+            )
+            self.assertEqual(len(p_live), len(p_off) + 1)
+            self.assertEqual(p_off[-5:], b'\x00\x00\x00\x01\x00')
+            self.assertEqual(p_live[-6:], b'\x00\x00\x00\x01\x00\x00')
+
+            fake_terrain = types.SimpleNamespace(
+                player_sample=lambda scene, actor, mid, fresh=False: {'position': (123456, 234567, 4732, 1)}
+            )
+            fake_c = types.SimpleNamespace(
+                scene_ready=True, role=role,
+                travel=types.SimpleNamespace(location={'map_id': 10010, 'x': 1, 'y': 2, 'z': 3, 'layer': 0}),
+                npcs=types.SimpleNamespace(scene='s' * 32, map_id=10010),
+                fashion_summons=types.SimpleNamespace(terrain=fake_terrain),
+                movement=None,
+            )
+            b2 = B2Showcase(fake_c)
+            self.assertEqual(b2._player_pose(), (123456, 234567, 4732, 1))
+            pkts = b2.start(1)
+            self.assertEqual(len(pkts), 2)
+            self.assertEqual(int.from_bytes(pkts[0][4:8], 'big'), 0x579)
+            self.assertEqual(pkts[0][-6:], b'\x00\x00\x00\x01\x00\x00')
 
 
 if __name__ == '__main__':

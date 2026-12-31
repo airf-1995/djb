@@ -1,0 +1,216 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "Data.Table.Child.ChildFlavorRewardTable",
+    "Version": "1"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "0",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "1;2",
+    "PowerWeight": "80;20"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "1",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "1;2",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "2",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "1;2",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "3",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "1;2",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "4",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "2;4",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "5",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "2;4",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "6",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "2;4",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "7",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "3;6",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "8",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "3;6",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "9",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "3;6",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "10",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "4;8",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "11",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "4;8",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "12",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "15;15",
+    "PowerWeight": "80;20"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "13",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "5;10",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "14",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "5;10",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "15",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "5;10",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "16",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "6;12",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "17",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "6;12",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "18",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "6;12",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "19",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "6;12",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "20",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "6;12",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "21",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "6;12",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "m_FlavorRewardCfg",
+    "FoodLevel": "22",
+    "PowerType": "E_CPT_XinQing;E_CPT_XinQing",
+    "PowerValue": "6;12",
+    "PowerWeight": "80;10",
+    "TourCount": "1",
+    "TourWeight": "10"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "Data.Table.Child.ChildFlavorRewardTable",
+    "mFullName": "Data.Table.Child.ChildFlavorRewardTable",
+    "mFlags": "1024"
+  }
+]

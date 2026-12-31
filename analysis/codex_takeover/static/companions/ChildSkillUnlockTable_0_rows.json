@@ -1,0 +1,55 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "Data.Table.Child.ChildSkillUnlockTable",
+    "Version": "1"
+  },
+  {
+    "tag": "mSkillUnlockRes",
+    "id": "1",
+    "mSkillType": "ESMST_COMBINE",
+    "iSlotIndex": "0",
+    "iGrowthDay": "2"
+  },
+  {
+    "tag": "mSkillUnlockRes",
+    "id": "2",
+    "mSkillType": "ESMST_PASSIVE",
+    "iSlotIndex": "0",
+    "iGrowthDay": "3"
+  },
+  {
+    "tag": "mSkillUnlockRes",
+    "id": "3",
+    "mSkillType": "ESMST_PASSIVE",
+    "iSlotIndex": "1",
+    "iGrowthDay": "3"
+  },
+  {
+    "tag": "mSkillUnlockRes",
+    "id": "4",
+    "mSkillType": "ESMST_PASSIVE",
+    "iSlotIndex": "2",
+    "iGrowthDay": "3"
+  },
+  {
+    "tag": "mSkillUnlockRes",
+    "id": "5",
+    "mSkillType": "ESMST_PASSIVE",
+    "iSlotIndex": "3",
+    "iGrowthDay": "3"
+  },
+  {
+    "tag": "mSkillUnlockRes",
+    "id": "6",
+    "mSkillType": "ESMST_PASSIVE",
+    "iSlotIndex": "4",
+    "iGrowthDay": "3"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "Data.Table.Child.ChildSkillUnlockTable",
+    "mFullName": "Data.Table.Child.ChildSkillUnlockTable",
+    "mFlags": "1024"
+  }
+]

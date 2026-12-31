@@ -6,7 +6,7 @@ Original callbacks run on a detached controller. Original and described costs
 are coalesced before the one Store write; effects install only after success.
 """
 from dataclasses import dataclass,field,replace
-import copy,hashlib,json,math
+import copy,hashlib,json,math,os
 from native_career_mechanic_dispatch import Builder,module
 from native_career_mechanic_state import copy_transient_state,profile_fingerprint
 from native_career_mechanic_facts import augment
@@ -22,8 +22,8 @@ POLICY='offline-description-real-entry-transaction-v1'
 INTERRUPT_ROOTS=frozenset((1101700,1101800,1103200,1106001))
 # 18101001 重复输入只保留同帧防抖；本段发出后即可平滑衔接下一段或新技能。
 REPEAT_DEBOUNCE=.05
-# 客户端预输入容差：公共调息到期前略早送达的输入仍按到期受理。
-PRECAST_TOLERANCE=.15
+# 客户端预输入容差：公共调息到期前略早送达的输入仍按到期受理（收紧至 30ms 对齐小爱实测，防止短 GCD 技被提前 150ms 抢跑打断）。
+PRECAST_TOLERANCE=.03
 
 
 def enabled(e,root):
@@ -55,7 +55,8 @@ def check_release_hold(e,owner,root,*,recast=False):
     if root in ROLLS or root in INTERRUPT_ROOTS:return
     from native_career_action_read import now as action_now
     if root==18101001:check_dafa_repeat(e)
-    if root==16105001 and action_now(e)+1e-6<getattr(e,'_yuntai_repeat_at',0.):
+    tol=PRECAST_TOLERANCE if os.environ.get('TD_FAST_MOVEMENT')=='1' else 0.
+    if root==16105001 and action_now(e)+tol+1e-6<getattr(e,'_yuntai_repeat_at',0.):
         raise ValueError('offline_action_hold')
     pending=e.pending
     if recast or not pending or pending['plan']['spell']!=root:return
@@ -65,7 +66,7 @@ def check_release_hold(e,owner,root,*,recast=False):
         ready=completed_segment(e,owner)
     elif root==DIRECT_ONLY.get(e.profile['id']):
         ready=completed_common_phase(e,owner,{root})
-    elif action_now(e)<pending['next_at']:
+    elif action_now(e)+tol<pending['next_at']:
         ready=False
     else:return
     if not ready:raise ValueError('offline_action_hold')

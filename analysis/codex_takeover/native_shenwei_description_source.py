@@ -202,7 +202,7 @@ def adapt(e,plan,context):
    for stage in out['stages']:
     stage['override']=followup_beh
     if followup_beh==153045:
-     stage.update(delay=560.0,hold=max(stage['hold'],0.7),open_routine=0x21)
+     stage.update(delay=0.0,split_open=True,hold=max(stage['hold'],0.7),open_routine=0x21)
   return out
  if plan['spell']==ARROW and os.environ.get('TD_FAST_MOVEMENT')=='1':
   own=plan['state'].get('career_semantics',{}).get('2',{})

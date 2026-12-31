@@ -30,7 +30,12 @@ def completion_bits(definition):
 
 
 def validate(row):
-    if (type(row) is not dict or set(row) != {'quest', 'since', 'bits', 'receipt'}
+    allowed = {'quest', 'since', 'bits', 'receipt'}
+    if type(row) is dict and 'completed' in row:
+        allowed.add('completed')
+        if row['completed'] is not True or row.get('quest') != PATH[-1]:
+            raise ValueError('巴蜀公共主线完成标记无效')
+    if (type(row) is not dict or set(row) != allowed
             or type(row['quest']) is not int or row['quest'] not in TASKS
             or type(row['since']) is not int or not 0 < row['since'] < 2**31
             or type(row['bits']) is not int
@@ -51,6 +56,8 @@ def reward_tokens(primary):
 def snapshot(row, level):
     qid = row['quest']
     finished = set(PATH[:PATH.index(qid)])
+    if row.get('completed'):
+        return [], finished | {qid}
     held = []
     parent = PARENTS.get(qid)
     if parent:
@@ -140,7 +147,7 @@ class ModernEntry:
         quick = self.quick
         store = quick.mall.store
         row = self.current()
-        if not row or not quick.c.scene_ready or store.state.travel['pending'] or store.state.travel['instance']:
+        if not row or row.get('completed') or not quick.c.scene_ready or store.state.travel['pending'] or store.state.travel['instance']:
             return []
         qid = row['quest']
         definition = TASKS[qid]

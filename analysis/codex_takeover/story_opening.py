@@ -45,7 +45,7 @@ GATHER_REPORTS = {14508:(14507,),14403:(14507,),14512:(14511,),14404:(14511,),14
 MAP_INDEPENDENT_STAGES = {25339,25331,25098,5646,7421,7645,10827,10831,10832,11074,12729,12730,14435,14436,19841,25099,25416,25417,25420,25580,25581,25550,26006,26007,2160,2053,2240,2241,2620,2621,2630,2631,16110,16101,2640,2641,2645,2646,3301,3430,3431,3432,3442,3443,3450,17959,17960,17961,17965,17966,17990,18505,18510,18020,18125,18151,18152,3475,3476}
 # 原燕云末项只有交付。水龙卷末项的等级目标占用进度1，进度2记交付。
 MAP_INDEPENDENT_STAGES.update((18399,18355))
-TERMINAL_STAGES = {2240:1,3476:2}
+TERMINAL_STAGES = {2240:1,3476:2,2902:1}
 PUBLIC_EVENT_COMPLETION = {17970:2,17975:1,17980:1,17985:1,18140:1,18141:1,18142:1,18143:1,18144:1,18148:1,**dict.fromkeys(DREAM_STAGES,2)}
 MEDITATION_STAGES = {1854,3949,20474,27170,28854,30607,32634,35010,36508,39710}
 # 这些原表 acceptEvent 仅播放对白、教学、章节画面或场景演出。
@@ -2137,6 +2137,12 @@ class StoryOpening:
                 # 避免深拷贝 3MB 存档并每条回发 9.3KB 快照灌爆 TCP 缓冲。
                 if mid == quest.ACCEPT_REQ and rsp is not None:
                     return []
+                if (qid == 3476 and row and row.get('quest') in TERMINAL_STAGES
+                        and row.get('bits') == TERMINAL_STAGES[row['quest']] and rsp is not None):
+                    return [
+                        quest.build_result(rsp, qid, -1),
+                        build_system_chat('当前主线剧情已全部完结，后续篇章敬请期待。', server_time=int(store.wall_clock())),
+                    ]
                 raise ValueError('请先完成当前主线桥段')
             state = copy.deepcopy(live_state)
             row = state.story_opening

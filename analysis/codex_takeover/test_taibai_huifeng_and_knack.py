@@ -229,6 +229,59 @@ class TestTaibaiHuifengInstantCastAndKnack(unittest.TestCase):
         finally:
             h.doCleanups()
 
+    def test_07_precast_tolerance_huifeng_yuntai_and_yuluo_stage_gcd(self):
+        from cooldown_protocol import decode_cooldown
+        from native_career_cast_bridge import PRECAST_TOLERANCE
+        from static.skill_semantics import test_taibai_current_area as public_fixture
+
+        self.assertEqual(PRECAST_TOLERANCE, 0.03)
+        public_fixture.CurrentAreaTests.setUpClass()
+        h = public_fixture.CurrentAreaTests()
+        try:
+            f, w, e, _ = h.ready(None)
+            def try_cast(root, flow):
+                raw = public_fixture.spatial.public.fixture.request(root, flow, f.f.target(), direction=0)
+                w.preflight(0x172, raw)
+                pkts = f.skills.handle_request(0x172, raw) or []
+                if e.last_result['accepted']:
+                    w.accepted(pkts)
+                return pkts
+
+            # 1) 回风落雁 (g0=400ms): 300ms 抢跑必须被拒，400ms 正常放行
+            try_cast(HUIFENG, 9401)
+            self.assertTrue(e.last_result['accepted'], e.last_result)
+            f.f.clock.now += 0.30
+            try_cast(16105001, 9402)
+            self.assertFalse(e.last_result['accepted'])
+            f.f.clock.now += 0.10
+            try_cast(16105001, 9403)
+            self.assertTrue(e.last_result['accepted'], e.last_result)
+
+            # 2) 云台三落一段 (g0=600ms): 580ms 在 30ms 预输入容差内，不得因 _yuntai_repeat_at 报 offline_action_hold
+            h.pump(f, w, 0.55)
+            f.f.clock.now += 0.03
+            try_cast(16105001, 9404)
+            self.assertTrue(e.last_result['accepted'], e.last_result)
+
+            # 3) 雨落云飞: 一段下发 860ms+组9 400ms，800ms 提前续二段被拒，860ms 放行并下发 1100ms+组9 460ms
+            h.pump(f, w, 1.0)
+            out1 = try_cast(16113001, 9405)
+            self.assertTrue(e.last_result['accepted'], e.last_result)
+            cds1 = [(r.type, r.id, r.total) for p in out1 if len(p) >= 12 and int.from_bytes(p[4:8], 'big') == 0x4269 for r in decode_cooldown(p)[1]]
+            self.assertIn((0, 0, 860), cds1)
+            self.assertIn((0, 9, 400), cds1)
+            h.pump(f, w, 0.80)
+            try_cast(16113001, 9406)
+            self.assertFalse(e.last_result['accepted'])
+            f.f.clock.now += 0.06
+            out2 = try_cast(16113001, 9407)
+            self.assertTrue(e.last_result['accepted'], e.last_result)
+            cds2 = [(r.type, r.id, r.total) for p in out2 if len(p) >= 12 and int.from_bytes(p[4:8], 'big') == 0x4269 for r in decode_cooldown(p)[1]]
+            self.assertIn((0, 0, 1100), cds2)
+            self.assertIn((0, 9, 460), cds2)
+        finally:
+            h.doCleanups()
+
 
 if __name__ == '__main__':
     unittest.main()

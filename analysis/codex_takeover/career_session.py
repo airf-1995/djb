@@ -1231,6 +1231,30 @@ def create_career_handlers(candidate,emit,*,terrain=None,autoselect_actor=None,t
         def _with_scene_cleanup(self,packets):
             cleanup=self.scene_cleanup;self.scene_cleanup=[]
             return [*cleanup,*packets]
+        def _sync_partner_quests(self,previous_partners,current_state):
+            if not self.calendar or not self.role or previous_partners==current_state.partners:
+                return []
+            import types
+            import partner_promotion_quests
+            import quest_protocol
+            mall=self.active[2]
+            level=self.role['level']
+            now=int(mall.store.wall_clock())
+            prev_acc,prev_done=partner_promotion_quests.snapshot_rows(
+                mall,types.SimpleNamespace(partners=previous_partners),level,now)
+            cur_acc,cur_done=partner_promotion_quests.snapshot_rows(
+                mall,current_state,level,now)
+            if prev_done!=cur_done or [r.quest_id for r in prev_acc]!=[r.quest_id for r in cur_acc]:
+                return [self.calendar.force_quick.snapshot(current_state)]
+            events=[]
+            for old_row,new_row in zip(prev_acc,cur_acc):
+                if old_row.counters!=new_row.counters:
+                    for idx,(ov,nv) in enumerate(zip(old_row.counters,new_row.counters)):
+                        if ov!=nv:
+                            events.append((1,(new_row.quest_id,idx,nv,None)))
+            if not events:
+                return []
+            return [quest_protocol.build_events(events[i:i+10]) for i in range(0,len(events),10)]
         def handle_request(self,mid,inner):
             if mid == 0x172 and len(inner) >= 39:
                 from native_career_max_ranks import normalize_cast_frame, remap_failure_packets
@@ -1688,8 +1712,7 @@ def create_career_handlers(candidate,emit,*,terrain=None,autoselect_actor=None,t
                     previous_partners=self.active[2].store.state.partners
                     result=self.partners.handle_request(mid,inner)
                     if result is not None:
-                        if self.calendar and previous_partners!=self.active[2].store.state.partners:
-                            result.append(self.calendar.force_quick.snapshot(self.active[2].store.state))
+                        result.extend(self._sync_partner_quests(previous_partners,self.active[2].store.state))
                         return result
                 from native_recovery_medicine import handle as recovery_medicine
                 result=recovery_medicine(self,inner)
@@ -1743,8 +1766,7 @@ def create_career_handlers(candidate,emit,*,terrain=None,autoselect_actor=None,t
                 previous_partners=self.active[2].store.state.partners
                 result=self.partners.handle_request(mid,inner)
                 if result is not None:
-                    if self.calendar and previous_partners!=self.active[2].store.state.partners:
-                        result.append(self.calendar.force_quick.snapshot(self.active[2].store.state))
+                    result.extend(self._sync_partner_quests(previous_partners,self.active[2].store.state))
                     return result
             if mid==0x2e4:
                 self.power4_paused=True

@@ -136,6 +136,7 @@ class WorldMobRuntime:
         self.casts={};self.cooldowns={};self.visible=set();self.resource=None;self.landings={}
         self.partner_assist_at=0
         self.partner_engagement=None
+        self._dummy_pos_resync={}
         return cleanup
     def active(self):
         if not(self.resource and self.c.scene_ready and self.scene==self.c.npcs.scene
@@ -393,11 +394,74 @@ class WorldMobRuntime:
         packets.extend(spawn_feedback(spawn,dingli=(dingli_max,dingli_max)))
         import native_pve_boss_engine as pve_engine
         packets.extend(pve_engine.init_world_mob(mob))
+        packets.extend(self._dummy_born_buffs(mob))
         self.state['mobs'][actor]=mob
         self.visible.add(actor)
+        self._dummy_pos_resync.pop(actor,None)
         self._request_world_name(entry,point)
         self.emit('world_mob_spawned',actor=actor,template=template_id,point=990001,map_id=self.map_id,
                   name=name,generation=gen,hp=(hp_max,hp_max),position=mob['wire_position'],gm_dummy=True)
+        return packets
+    @staticmethod
+    def _dummy_born_buffs(mob):
+        """Apply official Yanwu born_actions buffs (e.g. 1002 StatusBind / 1036 / 2122) to GM dummy."""
+        ydef=mob.get('original_definition') or {}
+        actions=ydef.get('born_actions') or ()
+        if not actions:return []
+        actor=mob['actor']
+        already_bati=bool(mob.get('pve_bati_active'))
+        born=[];packets=[]
+        for action in actions:
+            if (action.get('attributes') or {}).get('mName')!='AddBuff':continue
+            params={p['mName']:p['mValue'] for p in action.get('params') or ()}
+            buff=int(params['sBuffID'])
+            born.append(buff)
+            if buff==2122 and already_bati:continue
+            packets.append(build_buff_add(actor,buff,actor,0x59570000+len(born),0,run_forever=True))
+        if born:
+            mob['born_buffs']=born
+            if 2122 in born:
+                mob['control_immune']=True
+                mob['super_armor']=True
+        return packets
+    def _schedule_dummy_pos_resync(self,mob,now):
+        if mob.get('point_id')!='990001':return
+        actor=mob['actor']
+        if not mob.get('alive'):
+            self._dummy_pos_resync.pop(actor,None)
+            return
+        gen=mob['generation']
+        prev=self._dummy_pos_resync.get(actor)
+        if prev is not None and prev[0]==gen and prev[1]:
+            times=sorted({prev[1][0],now+0.45,now+0.90})
+        else:
+            times=[now+0.12,now+0.45,now+0.90]
+        self._dummy_pos_resync[actor]=(gen,times)
+    def _poll_dummy_pos_resync(self,now):
+        if not self._dummy_pos_resync:return []
+        from native_career_target_runtime import blocks_ai
+        from native_dungeon_packets import build_npc_stop
+        entry=getattr(self.c.active[0],'entry_skills',None) if self.c.active else None
+        packets=[]
+        mobs=self.state.get('mobs') or {}
+        for actor,(gen,times) in list(self._dummy_pos_resync.items()):
+            mob=mobs.get(actor)
+            if actor not in self.visible or mob is None or not mob.get('alive') or mob.get('generation')!=gen:
+                self._dummy_pos_resync.pop(actor,None)
+                continue
+            if blocks_ai(self,entry,actor):
+                continue
+            if not any(t<=now for t in times):
+                continue
+            remaining=[t for t in times if t>now]
+            if remaining:
+                self._dummy_pos_resync[actor]=(gen,remaining)
+            else:
+                self._dummy_pos_resync.pop(actor,None)
+            wire=mob['wire_position']
+            pos=(round(wire[0]),round(wire[1]),round(wire[2]),int(wire[3]))
+            direction=float(mob.get('owned_facing_radians',0.0))
+            packets.append(build_npc_stop(actor,pos,direction))
         return packets
     def remove_training_dummy(self):
         """Remove the GM-summoned training dummy if present."""
@@ -408,6 +472,7 @@ class WorldMobRuntime:
             self.definitions.pop(key,None)
             self.heights.pop(key,None)
             if old_entry is not None:
+                self._dummy_pos_resync.pop(old_entry['actor'],None)
                 if old_entry['actor'] in self.visible:
                     packets.append(self._leave(old_entry['actor']))
                 self.state['mobs'].pop(old_entry['actor'],None)
@@ -478,6 +543,7 @@ class WorldMobRuntime:
         from native_career_wudu_tracking import cleanup as cleanup_tracking
         # NPCLeave destroys its Buff view; discard old-object removal packets.
         cleanup_tracking(self,actor)
+        self._dummy_pos_resync.pop(actor,None)
         self.visible.discard(actor);self.state['mobs'].pop(actor,None)
         return build_npc_leave(actor)
     def _request_world_name(self,entry,point):
@@ -1102,6 +1168,7 @@ class WorldMobRuntime:
         sample=self._sample()
         from native_career_target_runtime import tick as poll_target_motion
         packets.extend(poll_target_motion(self,getattr(self.c.active[0],'entry_skills',None)))
+        packets.extend(self._poll_dummy_pos_resync(now))
         allows_pirates,credits=(self.c.family_brewing.pirate_availability() if self.family_scope is not None else (True,{}))
         wall_ms=int(self.store.wall_clock()*1000) if self.family_scope is not None else 0
         defeated={key for key,until in credits.items() if until>wall_ms}
@@ -1206,6 +1273,8 @@ class WorldMobRuntime:
                 owned_facing_origin='server-authored original NpcSpawn direction;not client observation')
             import native_pve_boss_engine as pve_engine
             generated.extend(pve_engine.init_world_mob(mob))
+            if key=='990001':
+                generated.extend(self._dummy_born_buffs(mob))
             if escort is not None and key == self.league_siege_point:
                 generated.extend(self._move_league_escort(mob, escort, sample['z_factor']))
             self.state['mobs'][e['actor']]=mob;self.visible.add(e['actor']);packets.extend(generated)
@@ -1710,7 +1779,9 @@ class WorldMobRuntime:
             if mob['alive']:
                 import native_pve_boss_engine as pve_engine
                 tracking_packets.extend(pve_engine.sync_world_mob_super_armor(mob,now))
+                self._schedule_dummy_pos_resync(mob,now)
             if not mob['alive']:
+                self._dummy_pos_resync.pop(mob['actor'],None)
                 from native_career_wudu_tracking import cleanup as cleanup_tracking
                 tracking_packets.extend(cleanup_tracking(self,quote['target']))
                 seconds=self.points[mob['point_id']]['respawn_seconds']

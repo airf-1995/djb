@@ -1,0 +1,63 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "Data.Table.Child.ChildAttrTrendTable",
+    "Version": "1"
+  },
+  {
+    "tag": "mChildAttrTrendRes",
+    "iTrendId": "1",
+    "iTrendIdName": "ShiMei_LiDao",
+    "iLidaoOrder": "5",
+    "iYuanqiOrder": "1",
+    "iGenguOrder": "4",
+    "iDongchaOrder": "3",
+    "iShenfaOrder": "2"
+  },
+  {
+    "tag": "mChildAttrTrendRes",
+    "iTrendId": "2",
+    "iTrendIdName": "ShiMei_QiJin",
+    "iLidaoOrder": "1",
+    "iYuanqiOrder": "5",
+    "iGenguOrder": "4",
+    "iDongchaOrder": "3",
+    "iShenfaOrder": "2"
+  },
+  {
+    "tag": "mChildAttrTrendRes",
+    "iTrendId": "3",
+    "iTrendIdName": "ShiMei_GenGu",
+    "iLidaoOrder": "2",
+    "iYuanqiOrder": "1",
+    "iGenguOrder": "5",
+    "iDongchaOrder": "4",
+    "iShenfaOrder": "3"
+  },
+  {
+    "tag": "mChildAttrTrendRes",
+    "iTrendId": "4",
+    "iTrendIdName": "ShiMei_DongCha",
+    "iLidaoOrder": "2",
+    "iYuanqiOrder": "1",
+    "iGenguOrder": "4",
+    "iDongchaOrder": "5",
+    "iShenfaOrder": "3"
+  },
+  {
+    "tag": "mChildAttrTrendRes",
+    "iTrendId": "5",
+    "iTrendIdName": "ShiMei_ShenFa",
+    "iLidaoOrder": "2",
+    "iYuanqiOrder": "1",
+    "iGenguOrder": "4",
+    "iDongchaOrder": "3",
+    "iShenfaOrder": "5"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "Data.Table.Child.ChildAttrTrendTable",
+    "mFullName": "Data.Table.Child.ChildAttrTrendTable",
+    "mFlags": "1024"
+  }
+]

@@ -19,7 +19,12 @@ RSP = {quest.ACCEPT_REQ:quest.ACCEPT_RSP,quest.CANCEL_REQ:quest.CANCEL_RSP,
 
 
 def validate(row):
-    if (type(row) is not dict or set(row)!={'quest','since','bits'}
+    allowed = {'quest', 'since', 'bits'}
+    if type(row) is dict and 'completed' in row:
+        allowed.add('completed')
+        if row['completed'] is not True or row.get('quest') != PATH[-1]:
+            raise ValueError('万象主线完成标记无效')
+    if (type(row) is not dict or set(row) != allowed
             or type(row['quest']) is not int or row['quest'] not in TASKS
             or type(row['since']) is not int or not 0<row['since']<2**31
             or type(row['bits']) is not int or not 0<=row['bits']<=TASKS[row['quest']].get('terminal_done',completion_bits(TASKS[row['quest']]))):
@@ -33,7 +38,7 @@ def completion_bits(definition):
 def snapshot(row,level):
     qid = row['quest']
     finished = set(PATH[:PATH.index(qid)])
-    if row['bits']==TASKS[qid].get('terminal_done',-1):
+    if row.get('completed') or row['bits']==TASKS[qid].get('terminal_done',-1):
         return [],finished | {qid}
     parent = PARENTS.get(qid)
     held = []
@@ -120,7 +125,7 @@ class WanxiangMain:
             return self.gathering.cancel() if self.gathering else []
         qid = row['quest']
         definition = TASKS[qid]
-        if row['bits']==definition.get('terminal_done',-1):
+        if row.get('completed') or row['bits']==definition.get('terminal_done',-1):
             return []
         world = quick.c.npcs
         if 'accept_transfer' in definition and not store.state.travel['instance']:

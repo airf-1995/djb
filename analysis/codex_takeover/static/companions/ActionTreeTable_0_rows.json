@@ -1,0 +1,183 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "D:/Users/rickhuang/QSGame_Depot/Output/Data/Table/ActionTreeTable/1001",
+    "Version": "1"
+  },
+  {
+    "tag": "m_vecActionTrees",
+    "m_iID": "1001",
+    "m_iIdName": "None",
+    "m_iRootId": "1",
+    "m_iClassId": "0",
+    "m_iVersion": "1",
+    "m_iSave": "0"
+  },
+  {
+    "tag": "m_vecNodes",
+    "m_iID": "3",
+    "m_eNodeType": "E_ATN_CHOSE",
+    "m_iNodeWeight": "0",
+    "m_iClientNodeIndex": "0",
+    "m_sTitle": "另从他方调查。",
+    "m_sContentText": "原来马驹竟是为西夏神秘商人花三倍重金之价购走，对外谎称失窃，离玉堂对归雁谷谷主贪财之行不置可否。",
+    "m_sIconPath": "",
+    "m_sCondition": "",
+    "m_sClientAction": "",
+    "m_sRewardDesc": "洞察+10",
+    "m_Child": ""
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_DIALOG",
+    "m_iPram1": "1001",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_ATTR",
+    "m_iPram1": "4",
+    "m_iPram2": "10",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_vecNodes",
+    "m_iID": "2",
+    "m_eNodeType": "E_ATN_CHOSE",
+    "m_iNodeWeight": "0",
+    "m_iClientNodeIndex": "0",
+    "m_sTitle": "你知此事非同小可，需尽早破案。",
+    "m_sContentText": "归雁谷谷主一口咬定此事为关外马贼所作，并提供了人证物证，但细辩所提证据后，你发觉自相矛盾疑点丛生。",
+    "m_sIconPath": "",
+    "m_sCondition": "",
+    "m_sClientAction": "",
+    "m_sRewardDesc": "",
+    "m_Child": ""
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_vecNodes",
+    "m_iID": "1",
+    "m_eNodeType": "E_ATN_CHOSE",
+    "m_iNodeWeight": "0",
+    "m_iClientNodeIndex": "0",
+    "m_sTitle": "归雁名驹失窃案",
+    "m_sContentText": "燕云归雁谷无故丢失为天波府所培养的名驹数匹，委托万里杀暗中为其调查，离玉堂无暇分身，将此事委托黄元文与你协助查案。",
+    "m_sIconPath": "../Imagesets/UI/SM_youli/xiayulu_tips/1000.png",
+    "m_sCondition": "",
+    "m_sClientAction": "",
+    "m_sRewardDesc": "",
+    "m_Child": ""
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "m_Rewards",
+    "m_eRewardType": "E_ATNR_NONE",
+    "m_iPram1": "0",
+    "m_iPram2": "0",
+    "m_iPram3": "0",
+    "m_iPram4": "0"
+  },
+  {
+    "tag": "GameObj",
+    "mFullName": "D:/Users/rickhuang/QSGame_Depot/Output/Data/Table/ActionTreeTable/1001",
+    "mFlags": "2098176"
+  }
+]

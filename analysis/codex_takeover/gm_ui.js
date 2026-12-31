@@ -60,7 +60,7 @@ function commandLabel(c,names){
   const nm={peacock:'孔雀翎',dabei:'大悲赋',zhenpai:'镇派技能',all:'神兵/镇派全部'}[c.target]||c.target;
   return `冷却设置 · ${nm} → `+(c.seconds===null?'正常':c.seconds===0?'0秒(无CD)':`${c.seconds}秒`);
  }
- return {restore:'恢复气血 / 内息',clear_item_cooldowns:'清除道具冷却',sort_bag:'整理背包',clear_bag:'一键清空背包',max_base_xinfa:'一键点满基础心法',max_identity_exp:'一键补满身份历练',resync_skills:'重新同步职业技能'}[c.action]||c.action;
+ return {restore:'恢复气血 / 内息',clear_item_cooldowns:'清除道具冷却',sort_bag:'整理背包',clear_bag:'一键清空背包',max_base_xinfa:'一键点满基础心法',max_identity_exp:'一键补满身份历练',complete_main_story:'一键完成全部主线',resync_skills:'重新同步职业技能'}[c.action]||c.action;
 }
 function showTab(name){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('active',p.id===name))}
 function disabled(button,value){if(!button.dataset.busy)button.disabled=value}
@@ -88,6 +88,12 @@ function identityExpControl(){
  const ie=state?.selected?.identity_exp;
  if(!ie){el.textContent='未选择角色';return}
  el.textContent=ie.max_exp?`当前可用历练：${money(ie.exp)} / ${money(ie.max_exp)}（已耗 ${money(ie.cost_exp)}）`:'尚未初始化身份历练，点击将按当前等级自动补满';
+}
+function mainStoryControl(){
+ const el=$('main-story-status');if(!el)return;
+ const ms=state?.selected?.main_story;
+ if(!ms){el.textContent='未选择角色';return}
+ el.textContent=ms.completed?`主线已全部完成（已完成 ${ms.done}/${ms.total} 项）`:`当前进度：${ms.done}/${ms.total} 项`+(ms.quest?`（进行中任务 #${ms.quest}）`:'（尚未接取开场主线）');
 }
 function fireControl(){
  const fire=state?.selected?.yulingong_fire;
@@ -518,7 +524,7 @@ function controls(){
  growthControl();
  seasonControl();
  smelterControl();
- fireControl();dungeonControl();skillCdControl();identityExpControl();
+ fireControl();dungeonControl();skillCdControl();identityExpControl();mainStoryControl();
  promotionControl();
  document.querySelectorAll('[data-v2]').forEach(b=>disabled(b,!canV2()));
  document.querySelectorAll('[data-v3]').forEach(b=>disabled(b,!canV3()));
@@ -547,7 +553,7 @@ function draw(data){
  growthControl();
  seasonControl();
  smelterControl();
- fireControl();dungeonControl();skillCdControl();identityExpControl();
+ fireControl();dungeonControl();skillCdControl();identityExpControl();mainStoryControl();
  Object.assign(walletNames,data.currencies);
  for(const [key,label] of Object.entries({...data.effect_filters,...role?.preset_labels})){
   if(!Array.from($('support').options).some(o=>o.value===key))$('support').add(new Option(label,key));
@@ -671,6 +677,7 @@ for(const [id,command] of Object.entries({'send-restore':{action:'restore'},'res
 if($('clear-bag'))$('clear-bag').onclick=()=>{if(!confirm('确定要清空该角色背包中的全部物品吗？\n\n此操作不影响已穿戴装备、扩展背包、货币与养成进度，且执行前会自动备份存档。'))return;submit({action:'clear_bag'},$('clear-bag'))};
 if($('max-base-xinfa'))$('max-base-xinfa').onclick=()=>{if(!confirm('确定要将该角色心法背包中的全部非衍心基础心法点满至最高重数（最高九重）并学满心法技能吗？\n\n此操作不影响衍心新心法，且执行前会自动备份存档。'))return;submit({action:'max_base_xinfa'},$('max-base-xinfa'))};
 if($('max-identity-exp'))$('max-identity-exp').onclick=()=>submit({action:'max_identity_exp'},$('max-identity-exp'));
+if($('complete-main-story'))$('complete-main-story').onclick=()=>{if(!confirm('确定要为该角色一键完成全部主线剧情（含配套支线与剧情技能解锁）吗？\n\n执行前会自动备份存档，在线时立即刷新任务栏。'))return;submit({action:'complete_main_story'},$('complete-main-story'))};
 if($('dungeon-set-diff'))$('dungeon-set-diff').onclick=()=>submit({action:'dungeon_control',operation:'set_difficulty',difficulty:$('dungeon-difficulty').value},$('dungeon-set-diff'));
 if($('dungeon-reset-boss'))$('dungeon-reset-boss').onclick=()=>submit({action:'dungeon_control',operation:'reset_boss'},$('dungeon-reset-boss'));
 if($('dungeon-jump-stage'))$('dungeon-jump-stage').onclick=()=>{const stage=Number($('dungeon-stage').value);if(!Number.isInteger(stage)||stage<1||stage>20){toast('目标阶段须为1–20的整数',true);return}submit({action:'dungeon_control',operation:'jump_stage',stage},$('dungeon-jump-stage'))};

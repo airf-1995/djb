@@ -5,7 +5,7 @@
 """
 from pathlib import Path
 from functools import lru_cache
-import hashlib,math,struct
+import hashlib,math,os,struct
 from build_create_role_probe import Reader,cs
 from native_items import response
 from native_item_effects import build_power_sync
@@ -93,7 +93,10 @@ def build_enter(role,position,*,direction,speed_info,powers,equipment,maincity_p
         if social is not None:offset+=len(social.family)+len(social.union)-(0x1a3-0x150)
         tail=tail[:offset]+title_info+tail[offset+21:]
     used_name=bytes(8)+cs(name)+bytes(4)
-    body=bytes(prefix)+cs(name)+model+used_name+bytes((career,level,alive))+power+bytes(tail)
+    # WeGame 12-29 0x579 解码器 0x147ae1d 在 szFake_actor_name 后新增 1B bSkill_skin_num (u8=0)；
+    # 实时模式补齐该字节，避免客户端因缓冲不足静默丢包；离线契约模式保持原 10-26 骨架长度。
+    skill_skin_tail=b'\x00' if os.environ.get('TD_FAST_MOVEMENT')=='1' else b''
+    body=bytes(prefix)+cs(name)+model+used_name+bytes((career,level,alive))+power+bytes(tail)+skill_skin_tail
     return response(ENTER,body)
 
 

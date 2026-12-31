@@ -1,0 +1,272 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "Data.Table.Child.ChildFashionIconTable",
+    "Version": "1"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3801",
+    "childPhoto": "sister3801.png",
+    "childHeadIcon": "ShiMeiTouXiang_3801.png",
+    "Remark": "圣绣·百战"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3802",
+    "childPhoto": "sister3802.png",
+    "childHeadIcon": "ShiMeiTouXiang_3802.png",
+    "Remark": "圣绣·骊珠"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3803",
+    "childPhoto": "sister3803.png",
+    "childHeadIcon": "ShiMeiTouXiang_3803.png",
+    "Remark": "圣绣·齐灵"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3804",
+    "childPhoto": "sister3804.png",
+    "childHeadIcon": "ShiMeiTouXiang_3804.png",
+    "Remark": "圣绣·曼醉"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3805",
+    "childPhoto": "sister3805.png",
+    "childHeadIcon": "ShiMeiTouXiang_3805.png",
+    "Remark": "圣绣·昭华"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3806",
+    "childPhoto": "sister3806.png",
+    "childHeadIcon": "ShiMeiTouXiang_3806.png",
+    "Remark": "圣绣·天芒"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3807",
+    "childPhoto": "sister3807.png",
+    "childHeadIcon": "ShiMeiTouXiang_3807.png",
+    "Remark": "圣绣·落梅"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3808",
+    "childPhoto": "sister3808.png",
+    "childHeadIcon": "ShiMeiTouXiang_3808.png",
+    "Remark": "圣绣·青萝"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3809",
+    "childPhoto": "sister3809.png",
+    "childHeadIcon": "ShiMeiTouXiang_3809.png",
+    "Remark": "圣绣·空明"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3810",
+    "childPhoto": "sister3810.png",
+    "childHeadIcon": "ShiMeiTouXiang_3810.png",
+    "Remark": "圣绣·明玉"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3811",
+    "childPhoto": "sister3811.png",
+    "childHeadIcon": "ShiMeiTouXiang_3811.png",
+    "Remark": "心王·不良人"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3812",
+    "childPhoto": "sister3812.png",
+    "childHeadIcon": "ShiMeiTouXiang_3812.png",
+    "Remark": "心王·试问天心"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3813",
+    "childPhoto": "sister3813.png",
+    "childHeadIcon": "ShiMeiTouXiang_3813.png",
+    "Remark": "心王·陌上花"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3814",
+    "childPhoto": "sister3814.png",
+    "childHeadIcon": "ShiMeiTouXiang_3814.png",
+    "Remark": "心王·听风"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3815",
+    "childPhoto": "sister3815.png",
+    "childHeadIcon": "ShiMeiTouXiang_3815.png",
+    "Remark": "圣绣·花夕"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3816",
+    "childPhoto": "sister3816.png",
+    "childHeadIcon": "ShiMeiTouXiang_3816.png",
+    "Remark": "心王·入君怀"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3817",
+    "childPhoto": "sister3817.png",
+    "childHeadIcon": "ShiMeiTouXiang_3817.png",
+    "Remark": "东篱秋醉"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3818",
+    "childPhoto": "sister3818.png",
+    "childHeadIcon": "ShiMeiTouXiang_3818.png",
+    "Remark": "浮光·拜占庭"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3819",
+    "childPhoto": "sister3819.png",
+    "childHeadIcon": "ShiMeiTouXiang_3819.png",
+    "Remark": "心王·醉花阴"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3820",
+    "childPhoto": "sister3820.png",
+    "childHeadIcon": "ShiMeiTouXiang_3820.png",
+    "Remark": "心王·明妆"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3821",
+    "childPhoto": "sister3821.png",
+    "childHeadIcon": "ShiMeiTouXiang_3821.png",
+    "Remark": "日月当空"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3822",
+    "childPhoto": "sister3834.png",
+    "childHeadIcon": "ShiMeiTouXiang_3834.png",
+    "Remark": "素问"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3823",
+    "childPhoto": "sister3835.png",
+    "childHeadIcon": "ShiMeiTouXiang_3835.png",
+    "Remark": "相见欢"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3824",
+    "childPhoto": "sister3833.png",
+    "childHeadIcon": "ShiMeiTouXiang_3833.png",
+    "Remark": "吹雪霓裳"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3825",
+    "childPhoto": "sister3836.png",
+    "childHeadIcon": "ShiMeiTouXiang_3836.png",
+    "Remark": "浮光·短歌"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3826",
+    "childPhoto": "sister3837.png",
+    "childHeadIcon": "ShiMeiTouXiang_3837.png",
+    "Remark": "圣绣·南唐"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3827",
+    "childPhoto": "sister3838.png",
+    "childHeadIcon": "ShiMeiTouXiang_3838.png",
+    "Remark": "心王·抱春风"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3828",
+    "childPhoto": "sister3839.png",
+    "childHeadIcon": "ShiMeiTouXiang_3839.png",
+    "Remark": "圣绣·冰云"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3829",
+    "childPhoto": "sister3840.png",
+    "childHeadIcon": "ShiMeiTouXiang_3840.png",
+    "Remark": "心王·扶苏"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3830",
+    "childPhoto": "sister3841.png",
+    "childHeadIcon": "ShiMeiTouXiang_3841.png",
+    "Remark": "圣绣·随云"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3831",
+    "childPhoto": "sister3842.png",
+    "childHeadIcon": "ShiMeiTouXiang_3842.png",
+    "Remark": "心王·舒音"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3843",
+    "childPhoto": "sister3843.png",
+    "childHeadIcon": "ShiMeiTouXiang_3843.png",
+    "Remark": "刹那生灭"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "3844",
+    "childPhoto": "sister3844.png",
+    "childHeadIcon": "ShiMeiTouXiang_3844.png",
+    "Remark": "心王·红鸾殿"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "525",
+    "childPhoto": "sister3845.png",
+    "childHeadIcon": "ShiMeiTouXiang_3845.png",
+    "Remark": "心王·携手芳丛"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "747",
+    "childPhoto": "sister3846.png",
+    "childHeadIcon": "ShiMeiTouXiang_3846.png",
+    "Remark": "晨夕·一朵朵"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "2054",
+    "childPhoto": "sister3847.png",
+    "childHeadIcon": "ShiMeiTouXiang_3847.png",
+    "Remark": "心王·天上之花"
+  },
+  {
+    "tag": "m_items",
+    "fashionId": "2281",
+    "childPhoto": "sister3848.png",
+    "childHeadIcon": "ShiMeiTouXiang_3848.png",
+    "Remark": "心王·一纸灵犀"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "Data.Table.Child.ChildFashionIconTable",
+    "mFullName": "Data.Table.Child.ChildFashionIconTable",
+    "mFlags": "1024"
+  }
+]

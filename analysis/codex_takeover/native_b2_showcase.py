@@ -98,6 +98,19 @@ class B2Showcase:
     def _player_pose(self) -> tuple[int, int, int, int]:
         c = self.c
         loc = getattr(getattr(c, 'travel', None), 'location', None) or {}
+        terrain = getattr(getattr(c, 'fashion_summons', None), 'terrain', None)
+        npcs = getattr(c, 'npcs', None)
+        if terrain is not None and npcs is not None and c.role is not None:
+            map_id = int(loc.get('map_id', getattr(npcs, 'map_id', 0)))
+            sample = terrain.player_sample(npcs.scene, c.role['actor_id'], map_id, fresh=False)
+            pos = sample.get('position') if isinstance(sample, dict) else None
+            if pos and len(pos) >= 3:
+                return (
+                    int(round(pos[0])),
+                    int(round(pos[1])),
+                    int(round(pos[2])),
+                    int(pos[3]) if len(pos) >= 4 else int(loc.get('layer', 0)),
+                )
         mov = getattr(c, 'movement', None)
         pos = getattr(mov, 'position', None) if mov is not None else None
         if pos and len(pos) >= 3:

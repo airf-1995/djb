@@ -60,11 +60,19 @@ class ForceQuick:
         now = self.mall.store.wall_clock()
         accepted.extend(field_snapshot(proposed.social, self.role['level'], now))
         accepted.extend(manor_snapshot(proposed.social, self.role['level'], now))
+        story_terminal_idle = False
         if proposed.story_opening:
-            from story_opening import rows
+            from story_opening import TERMINAL_STAGES, rows
             story_rows, story_done = rows(proposed.story_opening, self.role['level'], int(self.clock()))
             accepted.extend(story_rows)
             committed.update(story_done)
+            sqid = proposed.story_opening.get('quest')
+            story_terminal_idle = (
+                not story_rows
+                and sqid in TERMINAL_STAGES
+                and proposed.story_opening.get('bits') == TERMINAL_STAGES[sqid]
+                and self.role['level'] < 200
+            )
         sailing_accepted, sailing_done = sailing_rows(proposed.sailing_quests, self.role['level'])
         accepted.extend(sailing_accepted)
         committed.update(sailing_done)
@@ -100,6 +108,15 @@ class ForceQuick:
         accepted=[row for row in accepted if row.quest_id not in managed and row.quest_id not in quick_done]
         committed.update(quick_done)
         accepted.extend(row for row in quick_rows if row.quest_id not in committed)
+        if story_terminal_idle and 3476 not in managed and 3476 not in quick_done and not any(row.quest_id == 3476 for row in accepted):
+            # 主线全部完结后，右侧「剧情」栏保留原版终章占位任务「天涯未远」(3476，目标200级)，
+            # 防止剧情追踪区彻底清空。
+            committed.discard(3476)
+            since = int(proposed.story_opening.get('since') or self.clock())
+            accepted.append(AcceptedQuest(
+                3476, 962, since, since, 0, 1,
+                (self.role['level'], 0, 0, 0, 0, 0, 0, 0), self.role['level'], 0, 0,
+            ))
         packet = build_snapshot(self.mall.actor, int(self.clock()), accepted=accepted, committed=committed, groups=groups,
                                 quick_group_id=quick_gid,quick_quests=quick_quests)
         from native_story_quick import available

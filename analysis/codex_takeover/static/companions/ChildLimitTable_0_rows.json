@@ -1,0 +1,41 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "Data.Table.Child.ChildLimitTable",
+    "Version": "1"
+  },
+  {
+    "tag": "m_vecLimit",
+    "m_iGroupId": "1",
+    "m_iDailyLimit": "999",
+    "m_sStr": "武艺研习书籍",
+    "m_iCountType": "CLCT_WEEK"
+  },
+  {
+    "tag": "m_vecLimit",
+    "m_iGroupId": "2",
+    "m_iDailyLimit": "999",
+    "m_sStr": "才艺研习书籍",
+    "m_iCountType": "CLCT_WEEK"
+  },
+  {
+    "tag": "m_vecLimit",
+    "m_iGroupId": "3",
+    "m_iDailyLimit": "21",
+    "m_sStr": "额外游历凭证",
+    "m_iCountType": "CLCT_WEEK"
+  },
+  {
+    "tag": "m_vecLimit",
+    "m_iGroupId": "4",
+    "m_iDailyLimit": "5",
+    "m_sStr": "小玩具",
+    "m_iCountType": "CLCT_WEEK"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "Data.Table.Child.ChildLimitTable",
+    "mFullName": "Data.Table.Child.ChildLimitTable",
+    "mFlags": "1024"
+  }
+]

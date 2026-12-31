@@ -1,0 +1,813 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "Data.Table.Child.ChildLevelTable",
+    "Version": "1"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "1",
+    "Experience": "20",
+    "LiDaoLimit": "0",
+    "GenGuLImit": "0",
+    "YuanQiLimit": "0",
+    "ShenfaLimit": "0",
+    "DongChaLimit": "0"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "2",
+    "Experience": "20",
+    "LiDaoLimit": "3",
+    "GenGuLImit": "3",
+    "YuanQiLimit": "3",
+    "ShenfaLimit": "3",
+    "DongChaLimit": "3"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "3",
+    "Experience": "20",
+    "LiDaoLimit": "6",
+    "GenGuLImit": "6",
+    "YuanQiLimit": "6",
+    "ShenfaLimit": "6",
+    "DongChaLimit": "6"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "4",
+    "Experience": "20",
+    "LiDaoLimit": "9",
+    "GenGuLImit": "9",
+    "YuanQiLimit": "9",
+    "ShenfaLimit": "9",
+    "DongChaLimit": "9"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "5",
+    "Experience": "20",
+    "LiDaoLimit": "12",
+    "GenGuLImit": "12",
+    "YuanQiLimit": "12",
+    "ShenfaLimit": "12",
+    "DongChaLimit": "12"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "6",
+    "Experience": "20",
+    "LiDaoLimit": "15",
+    "GenGuLImit": "15",
+    "YuanQiLimit": "15",
+    "ShenfaLimit": "15",
+    "DongChaLimit": "15"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "7",
+    "Experience": "20",
+    "LiDaoLimit": "18",
+    "GenGuLImit": "18",
+    "YuanQiLimit": "18",
+    "ShenfaLimit": "18",
+    "DongChaLimit": "18"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "8",
+    "Experience": "20",
+    "LiDaoLimit": "21",
+    "GenGuLImit": "21",
+    "YuanQiLimit": "21",
+    "ShenfaLimit": "21",
+    "DongChaLimit": "21"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "9",
+    "Experience": "20",
+    "LiDaoLimit": "24",
+    "GenGuLImit": "24",
+    "YuanQiLimit": "24",
+    "ShenfaLimit": "24",
+    "DongChaLimit": "24"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "10",
+    "Experience": "20",
+    "LiDaoLimit": "27",
+    "GenGuLImit": "27",
+    "YuanQiLimit": "27",
+    "ShenfaLimit": "27",
+    "DongChaLimit": "27"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "11",
+    "Experience": "30",
+    "LiDaoLimit": "30",
+    "GenGuLImit": "30",
+    "YuanQiLimit": "30",
+    "ShenfaLimit": "30",
+    "DongChaLimit": "30"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "12",
+    "Experience": "30",
+    "LiDaoLimit": "33",
+    "GenGuLImit": "33",
+    "YuanQiLimit": "33",
+    "ShenfaLimit": "33",
+    "DongChaLimit": "33"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "13",
+    "Experience": "30",
+    "LiDaoLimit": "36",
+    "GenGuLImit": "36",
+    "YuanQiLimit": "36",
+    "ShenfaLimit": "36",
+    "DongChaLimit": "36"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "14",
+    "Experience": "30",
+    "LiDaoLimit": "39",
+    "GenGuLImit": "39",
+    "YuanQiLimit": "39",
+    "ShenfaLimit": "39",
+    "DongChaLimit": "39"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "15",
+    "Experience": "30",
+    "LiDaoLimit": "42",
+    "GenGuLImit": "42",
+    "YuanQiLimit": "42",
+    "ShenfaLimit": "42",
+    "DongChaLimit": "42"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "16",
+    "Experience": "30",
+    "LiDaoLimit": "45",
+    "GenGuLImit": "45",
+    "YuanQiLimit": "45",
+    "ShenfaLimit": "45",
+    "DongChaLimit": "45"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "17",
+    "Experience": "30",
+    "LiDaoLimit": "48",
+    "GenGuLImit": "48",
+    "YuanQiLimit": "48",
+    "ShenfaLimit": "48",
+    "DongChaLimit": "48"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "18",
+    "Experience": "30",
+    "LiDaoLimit": "51",
+    "GenGuLImit": "51",
+    "YuanQiLimit": "51",
+    "ShenfaLimit": "51",
+    "DongChaLimit": "51"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "19",
+    "Experience": "30",
+    "LiDaoLimit": "54",
+    "GenGuLImit": "54",
+    "YuanQiLimit": "54",
+    "ShenfaLimit": "54",
+    "DongChaLimit": "54"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "20",
+    "Experience": "30",
+    "LiDaoLimit": "57",
+    "GenGuLImit": "57",
+    "YuanQiLimit": "57",
+    "ShenfaLimit": "57",
+    "DongChaLimit": "57"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "21",
+    "Experience": "40",
+    "LiDaoLimit": "60",
+    "GenGuLImit": "60",
+    "YuanQiLimit": "60",
+    "ShenfaLimit": "60",
+    "DongChaLimit": "60"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "22",
+    "Experience": "40",
+    "LiDaoLimit": "63",
+    "GenGuLImit": "63",
+    "YuanQiLimit": "63",
+    "ShenfaLimit": "63",
+    "DongChaLimit": "63"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "23",
+    "Experience": "40",
+    "LiDaoLimit": "66",
+    "GenGuLImit": "66",
+    "YuanQiLimit": "66",
+    "ShenfaLimit": "66",
+    "DongChaLimit": "66"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "24",
+    "Experience": "40",
+    "LiDaoLimit": "69",
+    "GenGuLImit": "69",
+    "YuanQiLimit": "69",
+    "ShenfaLimit": "69",
+    "DongChaLimit": "69"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "25",
+    "Experience": "40",
+    "LiDaoLimit": "72",
+    "GenGuLImit": "72",
+    "YuanQiLimit": "72",
+    "ShenfaLimit": "72",
+    "DongChaLimit": "72"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "26",
+    "Experience": "40",
+    "LiDaoLimit": "75",
+    "GenGuLImit": "75",
+    "YuanQiLimit": "75",
+    "ShenfaLimit": "75",
+    "DongChaLimit": "75"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "27",
+    "Experience": "40",
+    "LiDaoLimit": "78",
+    "GenGuLImit": "78",
+    "YuanQiLimit": "78",
+    "ShenfaLimit": "78",
+    "DongChaLimit": "78"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "28",
+    "Experience": "40",
+    "LiDaoLimit": "81",
+    "GenGuLImit": "81",
+    "YuanQiLimit": "81",
+    "ShenfaLimit": "81",
+    "DongChaLimit": "81"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "29",
+    "Experience": "40",
+    "LiDaoLimit": "84",
+    "GenGuLImit": "84",
+    "YuanQiLimit": "84",
+    "ShenfaLimit": "84",
+    "DongChaLimit": "84"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "30",
+    "Experience": "40",
+    "LiDaoLimit": "87",
+    "GenGuLImit": "87",
+    "YuanQiLimit": "87",
+    "ShenfaLimit": "87",
+    "DongChaLimit": "87"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "31",
+    "Experience": "50",
+    "LiDaoLimit": "90",
+    "GenGuLImit": "90",
+    "YuanQiLimit": "90",
+    "ShenfaLimit": "90",
+    "DongChaLimit": "90"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "32",
+    "Experience": "60",
+    "LiDaoLimit": "93",
+    "GenGuLImit": "93",
+    "YuanQiLimit": "93",
+    "ShenfaLimit": "93",
+    "DongChaLimit": "93"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "33",
+    "Experience": "70",
+    "LiDaoLimit": "96",
+    "GenGuLImit": "96",
+    "YuanQiLimit": "96",
+    "ShenfaLimit": "96",
+    "DongChaLimit": "96"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "34",
+    "Experience": "80",
+    "LiDaoLimit": "99",
+    "GenGuLImit": "99",
+    "YuanQiLimit": "99",
+    "ShenfaLimit": "99",
+    "DongChaLimit": "99"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "35",
+    "Experience": "90",
+    "LiDaoLimit": "102",
+    "GenGuLImit": "102",
+    "YuanQiLimit": "102",
+    "ShenfaLimit": "102",
+    "DongChaLimit": "102"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "36",
+    "Experience": "100",
+    "LiDaoLimit": "105",
+    "GenGuLImit": "105",
+    "YuanQiLimit": "105",
+    "ShenfaLimit": "105",
+    "DongChaLimit": "105"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "37",
+    "Experience": "110",
+    "LiDaoLimit": "108",
+    "GenGuLImit": "108",
+    "YuanQiLimit": "108",
+    "ShenfaLimit": "108",
+    "DongChaLimit": "108"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "38",
+    "Experience": "120",
+    "LiDaoLimit": "111",
+    "GenGuLImit": "111",
+    "YuanQiLimit": "111",
+    "ShenfaLimit": "111",
+    "DongChaLimit": "111"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "39",
+    "Experience": "130",
+    "LiDaoLimit": "114",
+    "GenGuLImit": "114",
+    "YuanQiLimit": "114",
+    "ShenfaLimit": "114",
+    "DongChaLimit": "114"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "40",
+    "Experience": "140",
+    "LiDaoLimit": "117",
+    "GenGuLImit": "117",
+    "YuanQiLimit": "117",
+    "ShenfaLimit": "117",
+    "DongChaLimit": "117"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "41",
+    "Experience": "150",
+    "LiDaoLimit": "120",
+    "GenGuLImit": "120",
+    "YuanQiLimit": "120",
+    "ShenfaLimit": "120",
+    "DongChaLimit": "120"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "42",
+    "Experience": "160",
+    "LiDaoLimit": "123",
+    "GenGuLImit": "123",
+    "YuanQiLimit": "123",
+    "ShenfaLimit": "123",
+    "DongChaLimit": "123"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "43",
+    "Experience": "170",
+    "LiDaoLimit": "126",
+    "GenGuLImit": "126",
+    "YuanQiLimit": "126",
+    "ShenfaLimit": "126",
+    "DongChaLimit": "126"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "44",
+    "Experience": "180",
+    "LiDaoLimit": "129",
+    "GenGuLImit": "129",
+    "YuanQiLimit": "129",
+    "ShenfaLimit": "129",
+    "DongChaLimit": "129"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "45",
+    "Experience": "190",
+    "LiDaoLimit": "132",
+    "GenGuLImit": "132",
+    "YuanQiLimit": "132",
+    "ShenfaLimit": "132",
+    "DongChaLimit": "132"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "46",
+    "Experience": "200",
+    "LiDaoLimit": "135",
+    "GenGuLImit": "135",
+    "YuanQiLimit": "135",
+    "ShenfaLimit": "135",
+    "DongChaLimit": "135"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "47",
+    "Experience": "210",
+    "LiDaoLimit": "138",
+    "GenGuLImit": "138",
+    "YuanQiLimit": "138",
+    "ShenfaLimit": "138",
+    "DongChaLimit": "138"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "48",
+    "Experience": "220",
+    "LiDaoLimit": "141",
+    "GenGuLImit": "141",
+    "YuanQiLimit": "141",
+    "ShenfaLimit": "141",
+    "DongChaLimit": "141"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "49",
+    "Experience": "230",
+    "LiDaoLimit": "144",
+    "GenGuLImit": "144",
+    "YuanQiLimit": "144",
+    "ShenfaLimit": "144",
+    "DongChaLimit": "144"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "50",
+    "Experience": "240",
+    "LiDaoLimit": "147",
+    "GenGuLImit": "147",
+    "YuanQiLimit": "147",
+    "ShenfaLimit": "147",
+    "DongChaLimit": "147"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "51",
+    "Experience": "250",
+    "LiDaoLimit": "150",
+    "GenGuLImit": "150",
+    "YuanQiLimit": "150",
+    "ShenfaLimit": "150",
+    "DongChaLimit": "150"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "52",
+    "Experience": "260",
+    "LiDaoLimit": "153",
+    "GenGuLImit": "153",
+    "YuanQiLimit": "153",
+    "ShenfaLimit": "153",
+    "DongChaLimit": "153"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "53",
+    "Experience": "270",
+    "LiDaoLimit": "156",
+    "GenGuLImit": "156",
+    "YuanQiLimit": "156",
+    "ShenfaLimit": "156",
+    "DongChaLimit": "156"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "54",
+    "Experience": "280",
+    "LiDaoLimit": "159",
+    "GenGuLImit": "159",
+    "YuanQiLimit": "159",
+    "ShenfaLimit": "159",
+    "DongChaLimit": "159"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "55",
+    "Experience": "290",
+    "LiDaoLimit": "162",
+    "GenGuLImit": "162",
+    "YuanQiLimit": "162",
+    "ShenfaLimit": "162",
+    "DongChaLimit": "162"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "56",
+    "Experience": "300",
+    "LiDaoLimit": "165",
+    "GenGuLImit": "165",
+    "YuanQiLimit": "165",
+    "ShenfaLimit": "165",
+    "DongChaLimit": "165"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "57",
+    "Experience": "310",
+    "LiDaoLimit": "168",
+    "GenGuLImit": "168",
+    "YuanQiLimit": "168",
+    "ShenfaLimit": "168",
+    "DongChaLimit": "168"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "58",
+    "Experience": "320",
+    "LiDaoLimit": "171",
+    "GenGuLImit": "171",
+    "YuanQiLimit": "171",
+    "ShenfaLimit": "171",
+    "DongChaLimit": "171"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "59",
+    "Experience": "330",
+    "LiDaoLimit": "174",
+    "GenGuLImit": "174",
+    "YuanQiLimit": "174",
+    "ShenfaLimit": "174",
+    "DongChaLimit": "174"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "60",
+    "Experience": "340",
+    "LiDaoLimit": "177",
+    "GenGuLImit": "177",
+    "YuanQiLimit": "177",
+    "ShenfaLimit": "177",
+    "DongChaLimit": "177"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "61",
+    "Experience": "350",
+    "LiDaoLimit": "180",
+    "GenGuLImit": "180",
+    "YuanQiLimit": "180",
+    "ShenfaLimit": "180",
+    "DongChaLimit": "180"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "62",
+    "Experience": "360",
+    "LiDaoLimit": "183",
+    "GenGuLImit": "183",
+    "YuanQiLimit": "183",
+    "ShenfaLimit": "183",
+    "DongChaLimit": "183"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "63",
+    "Experience": "370",
+    "LiDaoLimit": "186",
+    "GenGuLImit": "186",
+    "YuanQiLimit": "186",
+    "ShenfaLimit": "186",
+    "DongChaLimit": "186"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "64",
+    "Experience": "380",
+    "LiDaoLimit": "189",
+    "GenGuLImit": "189",
+    "YuanQiLimit": "189",
+    "ShenfaLimit": "189",
+    "DongChaLimit": "189"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "65",
+    "Experience": "390",
+    "LiDaoLimit": "192",
+    "GenGuLImit": "192",
+    "YuanQiLimit": "192",
+    "ShenfaLimit": "192",
+    "DongChaLimit": "192"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "66",
+    "Experience": "400",
+    "LiDaoLimit": "195",
+    "GenGuLImit": "195",
+    "YuanQiLimit": "195",
+    "ShenfaLimit": "195",
+    "DongChaLimit": "195"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "67",
+    "Experience": "410",
+    "LiDaoLimit": "198",
+    "GenGuLImit": "198",
+    "YuanQiLimit": "198",
+    "ShenfaLimit": "198",
+    "DongChaLimit": "198"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "68",
+    "Experience": "420",
+    "LiDaoLimit": "201",
+    "GenGuLImit": "201",
+    "YuanQiLimit": "201",
+    "ShenfaLimit": "201",
+    "DongChaLimit": "201"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "69",
+    "Experience": "430",
+    "LiDaoLimit": "204",
+    "GenGuLImit": "204",
+    "YuanQiLimit": "204",
+    "ShenfaLimit": "204",
+    "DongChaLimit": "204"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "70",
+    "Experience": "440",
+    "LiDaoLimit": "207",
+    "GenGuLImit": "207",
+    "YuanQiLimit": "207",
+    "ShenfaLimit": "207",
+    "DongChaLimit": "207"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "71",
+    "Experience": "450",
+    "LiDaoLimit": "210",
+    "GenGuLImit": "210",
+    "YuanQiLimit": "210",
+    "ShenfaLimit": "210",
+    "DongChaLimit": "210"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "72",
+    "Experience": "460",
+    "LiDaoLimit": "213",
+    "GenGuLImit": "213",
+    "YuanQiLimit": "213",
+    "ShenfaLimit": "213",
+    "DongChaLimit": "213"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "73",
+    "Experience": "470",
+    "LiDaoLimit": "216",
+    "GenGuLImit": "216",
+    "YuanQiLimit": "216",
+    "ShenfaLimit": "216",
+    "DongChaLimit": "216"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "74",
+    "Experience": "480",
+    "LiDaoLimit": "219",
+    "GenGuLImit": "219",
+    "YuanQiLimit": "219",
+    "ShenfaLimit": "219",
+    "DongChaLimit": "219"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "75",
+    "Experience": "490",
+    "LiDaoLimit": "222",
+    "GenGuLImit": "222",
+    "YuanQiLimit": "222",
+    "ShenfaLimit": "222",
+    "DongChaLimit": "222"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "76",
+    "Experience": "500",
+    "LiDaoLimit": "225",
+    "GenGuLImit": "225",
+    "YuanQiLimit": "225",
+    "ShenfaLimit": "225",
+    "DongChaLimit": "225"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "77",
+    "Experience": "510",
+    "LiDaoLimit": "228",
+    "GenGuLImit": "228",
+    "YuanQiLimit": "228",
+    "ShenfaLimit": "228",
+    "DongChaLimit": "228"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "78",
+    "Experience": "520",
+    "LiDaoLimit": "231",
+    "GenGuLImit": "231",
+    "YuanQiLimit": "231",
+    "ShenfaLimit": "231",
+    "DongChaLimit": "231"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "79",
+    "Experience": "530",
+    "LiDaoLimit": "234",
+    "GenGuLImit": "234",
+    "YuanQiLimit": "234",
+    "ShenfaLimit": "234",
+    "DongChaLimit": "234"
+  },
+  {
+    "tag": "m_LevelCfg",
+    "Level": "80",
+    "Experience": "540",
+    "LiDaoLimit": "240",
+    "GenGuLImit": "240",
+    "YuanQiLimit": "240",
+    "ShenfaLimit": "240",
+    "DongChaLimit": "240"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "Data.Table.Child.ChildLevelTable",
+    "mFullName": "Data.Table.Child.ChildLevelTable",
+    "mFlags": "1024"
+  }
+]

@@ -1,0 +1,120 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "None",
+    "Version": "1",
+    "Signiture": "1352818726"
+  },
+  {
+    "tag": "m_PowerStatus",
+    "iId": "1",
+    "ePowerType": "E_CPT_PiLao",
+    "iLowerBound": "0",
+    "iLowerChatId": "12",
+    "iLowerChatIdName": "pilao3",
+    "iUpperBound": "79",
+    "mUICongfig": "PL_01",
+    "mtips": "精神愉悦，正常获得上课属性"
+  },
+  {
+    "tag": "m_PowerStatus",
+    "iId": "2",
+    "ePowerType": "E_CPT_PiLao",
+    "iLowerBound": "80",
+    "iLowerChatId": "13",
+    "iLowerChatIdName": "pilao4",
+    "iUpperBound": "99",
+    "iUpperChatId": "10",
+    "iUpperChatIdName": "pilao1",
+    "mUICongfig": "PL_02",
+    "eEffectType": "E_CSET_LESSON_ATTR_RATIO",
+    "fEffectParam": "0.8",
+    "mtips": "身体疲乏，只能获得80%的上课属性"
+  },
+  {
+    "tag": "m_PowerStatus",
+    "iId": "3",
+    "ePowerType": "E_CPT_PiLao",
+    "iLowerBound": "100",
+    "iUpperBound": "100",
+    "iUpperChatId": "11",
+    "iUpperChatIdName": "pilao2",
+    "mUICongfig": "PL_03",
+    "eEffectType": "E_CSET_LESSON_XIUXI_ONLY;E_CSET_LESSON_ATTR_RATIO",
+    "fEffectParam": "1;0.8",
+    "mtips": "身体抱恙，强制休息一天。且上课只能获得80%的属性。"
+  },
+  {
+    "tag": "m_PowerStatus",
+    "iId": "4",
+    "ePowerType": "E_CPT_XinQing",
+    "iLowerBound": "0",
+    "iLowerChatId": "17",
+    "iLowerChatIdName": "qinmi4",
+    "iUpperBound": "19",
+    "mUICongfig": "QM_01",
+    "eEffectType": "E_CSET_COMBINE_SKILL_DISABLE",
+    "fEffectParam": "1",
+    "mtips": "<Font color='#FF9900'>萍水相逢</Font><br>  与师妹信任度低于20，无法与师妹进行合击。"
+  },
+  {
+    "tag": "m_PowerStatus",
+    "iId": "5",
+    "ePowerType": "E_CPT_XinQing",
+    "iLowerBound": "20",
+    "iLowerChatId": "18",
+    "iLowerChatIdName": "qinmi5",
+    "iUpperBound": "99",
+    "iUpperChatId": "14",
+    "iUpperChatIdName": "qinmi1",
+    "mUICongfig": "QM_02",
+    "mtips": "<Font color='#FF9900'>相识相知</Font><br>  与师妹信任度在20-99之间，可以与师妹一起施放合击技能；正常发挥与师妹的协战属性比例。"
+  },
+  {
+    "tag": "m_PowerStatus",
+    "iId": "6",
+    "ePowerType": "E_CPT_XinQing",
+    "iLowerBound": "100",
+    "iLowerChatId": "19",
+    "iLowerChatIdName": "qinmi6",
+    "iUpperBound": "149",
+    "iUpperChatId": "15",
+    "iUpperChatIdName": "qinmi2",
+    "mUICongfig": "QM_03",
+    "eEffectType": "E_CSET_ATTR_TRANS_RATIO",
+    "fEffectParam": "0.01",
+    "mtips": "<Font color='#FF9900'>莫逆于心</Font><br>  与师妹信任度在100-149之间，可以与师妹一起施放合击技能；与师妹的协战属性比例额外提升1%。"
+  },
+  {
+    "tag": "m_PowerStatus",
+    "iId": "7",
+    "ePowerType": "E_CPT_XinQing",
+    "iLowerBound": "150",
+    "iUpperBound": "199",
+    "iUpperChatId": "16",
+    "iUpperChatIdName": "qinmi3",
+    "mUICongfig": "QM_04",
+    "eEffectType": "E_CSET_ATTR_TRANS_RATIO;E_CSET_POPTALK_XINQING_ENABLE",
+    "fEffectParam": "0.02;1",
+    "mtips": "<Font color='#FF9900'>肝胆相照</Font><br>  与师妹信任度达到150-199，可以与师妹一起施放合击技能；与师妹的协战属性比例额外提升2%。"
+  },
+  {
+    "tag": "m_PowerStatus",
+    "iId": "8",
+    "ePowerType": "E_CPT_XinQing",
+    "iLowerBound": "200",
+    "iUpperBound": "650",
+    "iUpperChatId": "16",
+    "iUpperChatIdName": "qinmi3",
+    "mUICongfig": "QM_04",
+    "eEffectType": "E_CSET_ATTR_TRANS_RATIO;E_CSET_POPTALK_XINQING_ENABLE",
+    "fEffectParam": "0.03;1",
+    "mtips": "<Font color='#FF9900'>亲密无间</Font><br>  与师妹信任度达到200，可以与师妹一起施放合击技能；与师妹的协战属性比例额外提升3%。"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "None",
+    "mFullName": "None",
+    "mFlags": "1024"
+  }
+]

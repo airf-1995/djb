@@ -13,7 +13,8 @@ MOBAO_RANGE=range(40103101,40103183)
 
 
 def _data():
-    food=json.loads((ROOT/'static/gifts/chef_food_buff_effects.json').read_text(encoding='utf-8'))
+    food_path=ROOT/'static/gifts/chef_food_buff_effects.json'
+    food=json.loads(food_path.read_text(encoding='utf-8')) if food_path.is_file() else {'effects':{},'items':{}}
     items=json.loads((ROOT/'static/gifts/item_gift_rows.json').read_text(encoding='utf-8'))['items']
     return food['effects'],food['items'],items
 
@@ -73,9 +74,13 @@ def validate_perm(value):
     return dict(used_achv=sorted(used),primary=list(primary))
 
 
+def _activities(state):
+    identity=state.get('identity') if isinstance(state,dict) else getattr(state,'identity',None)
+    return identity.get('activities',{}) if isinstance(identity,dict) else {}
+
+
 def saved_perm(state):
-    activities=state['identity']['activities'] if isinstance(state,dict) else state.identity['activities']
-    return validate_perm(activities.get(SECTION))
+    return validate_perm(_activities(state).get(SECTION))
 
 
 def apply_perm(proposed,row,batch):
@@ -119,8 +124,7 @@ def _buff_source(buff_id,base_primary):
 
 
 def active_food(state,now):
-    activities=state['identity']['activities'] if isinstance(state,dict) else state.identity['activities']
-    value=activities.get('offline_consumable_buffs',{})
+    value=_activities(state).get('offline_consumable_buffs',{})
     food=value.get('food',{}) if type(value) is dict else {}
     ms=int(now*1000)
     return {int(bid):int(rec['until']) for bid,rec in food.items()

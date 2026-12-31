@@ -1,0 +1,93 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "None",
+    "Version": "1",
+    "Signiture": "1352818726"
+  },
+  {
+    "tag": "mSisterCfg",
+    "iId": "1",
+    "iNpcId": "11113001",
+    "iSummonSkillID": "",
+    "iMountSkillBehaviourID": "11142006",
+    "iMountSkillBehaviourTime": "1",
+    "iSisterExistBuffID": "231004"
+  },
+  {
+    "tag": "mSisterPrimeAttrInheritCfg",
+    "szAttrName": "LiDao",
+    "iAttrInheritRatio": "1000"
+  },
+  {
+    "tag": "mSisterPrimeAttrInheritCfg",
+    "szAttrName": "GenGu",
+    "iAttrInheritRatio": "1000"
+  },
+  {
+    "tag": "mSisterPrimeAttrInheritCfg",
+    "szAttrName": "YuanQi",
+    "iAttrInheritRatio": "1000"
+  },
+  {
+    "tag": "mSisterPrimeAttrInheritCfg",
+    "szAttrName": "SHENFA",
+    "iAttrInheritRatio": "1000"
+  },
+  {
+    "tag": "mSisterPrimeAttrInheritCfg",
+    "szAttrName": "DONGCHA",
+    "iAttrInheritRatio": "1000"
+  },
+  {
+    "tag": "mSisterCommonAttrInheritCfg",
+    "szAttrName": "MaxHP",
+    "iAttrInheritRatio": "1000"
+  },
+  {
+    "tag": "mSisterCommonAttrInheritCfg",
+    "szAttrName": "NeigongAtkMin",
+    "iAttrInheritRatio": "1000"
+  },
+  {
+    "tag": "mSisterCommonAttrInheritCfg",
+    "szAttrName": "NeigongAtkMax",
+    "iAttrInheritRatio": "1000"
+  },
+  {
+    "tag": "mSisterCommonAttrInheritCfg",
+    "szAttrName": "NeigongAtkAddit",
+    "iAttrInheritRatio": "1000"
+  },
+  {
+    "tag": "mSisterCommonAttrInheritCfg",
+    "szAttrName": "SpeedWalk",
+    "iSpecValue": "500"
+  },
+  {
+    "tag": "mSisterCommonAttrInheritCfg",
+    "szAttrName": "SpeedBack",
+    "iSpecValue": "500"
+  },
+  {
+    "tag": "mSisterCommonAttrInheritCfg",
+    "szAttrName": "SpeedSoar",
+    "iSpecValue": "500"
+  },
+  {
+    "tag": "mSisterCommonAttrInheritCfg",
+    "szAttrName": "ExtraAtkMin",
+    "iSpecValue": "0"
+  },
+  {
+    "tag": "mSisterCommonAttrInheritCfg",
+    "szAttrName": "ExtraAtkMax",
+    "iSpecValue": "0"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "None",
+    "mFullName": "None",
+    "mFlags": "1024"
+  }
+]

@@ -1,0 +1,113 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "None",
+    "Version": "1",
+    "Signiture": "1352818726"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "1",
+    "ePowerType": "E_CPT_TaoLue",
+    "iLowerBound": "0",
+    "iUpperBound": "1000",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "2",
+    "ePowerType": "E_CPT_FengYa",
+    "iLowerBound": "0",
+    "iUpperBound": "1000",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "3",
+    "ePowerType": "E_CPT_QiZhi",
+    "iLowerBound": "0",
+    "iUpperBound": "1000",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "4",
+    "ePowerType": "E_CPT_YueLi",
+    "iLowerBound": "0",
+    "iUpperBound": "1000",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "5",
+    "ePowerType": "E_CPT_ChenJing",
+    "iLowerBound": "0",
+    "iUpperBound": "1000",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "6",
+    "ePowerType": "E_CPT_HaoShuang",
+    "iLowerBound": "0",
+    "iUpperBound": "9999",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "7",
+    "ePowerType": "E_CPT_XiZhi",
+    "iLowerBound": "0",
+    "iUpperBound": "9999",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "8",
+    "ePowerType": "E_CPT_JinQu",
+    "iLowerBound": "0",
+    "iUpperBound": "9999",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "9",
+    "ePowerType": "E_CPT_YinYi",
+    "iLowerBound": "0",
+    "iUpperBound": "9999",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "10",
+    "ePowerType": "E_CPT_PiLao",
+    "iLowerBound": "0",
+    "iUpperBound": "100",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "m_PowerType",
+    "iId": "11",
+    "ePowerType": "E_CPT_XinQing",
+    "iLowerBound": "0",
+    "iUpperBound": "400",
+    "iInitValue": "0",
+    "fScoreRatio": "0"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "None",
+    "mFullName": "None",
+    "mFlags": "1024"
+  }
+]

@@ -240,6 +240,11 @@ def shared_entry_binding(owner, entry, binding, context, flow=None):
             return dict(binding, id=child, groups=effective_gcd_groups(entry.stage_row(root, child), []), martial=True)
     from native_career_sequence import allows_recast
     recast = bool(groups) and allows_recast(entry, context['scope'], root)
+    if root == 16113001 and os.environ.get('TD_FAST_MOVEMENT') == '1':
+        # 雨落云飞：根行组 0 为 0ms，实时模式下发子段真实公共调息（一段 860ms/武曲 600ms + 组9 400/500ms；二段 1100ms + 组9 460ms），对齐小爱实测。
+        child = 16113201 if recast else 16113101
+        stage_groups = effective_gcd_groups(entry.stage_row(root, child), [])
+        return dict(binding, id=child, groups=stage_groups, martial=True)
     if root == 15301001:
         # 云龙五现：实时模式下不发送入口组 79 (10800ms) 以免客户端 10.8s 锁键打不出后四段；
         # 非实时模式保留原合同测试行为。
@@ -266,18 +271,28 @@ def shared_entry_binding(owner, entry, binding, context, flow=None):
             dict(id=4, duration_ms=1000.0, factor=1.0),
         ])
     if root == 15303001 and os.environ.get('TD_FAST_MOVEMENT') == '1':
-        # 断龙枪追加释放：采用子段顺畅调息（400ms）且不被前驱技能组1/组3卡住。
+        # 断龙枪追加释放：保留不被前驱组1/组3卡住特性，对齐原表及小爱实测（组0 1000ms、系数 0.8，组9 360ms）。
         followup = (entry.state or {}).get('career_semantics', {}).get('2', {}).get('statuses', {}).get('dragon_followup')
         if followup and action_now(entry) < followup.get('until', 0):
             return dict(binding, id=15303101, martial=True, groups=[
-                dict(id=0, duration_ms=400.0, factor=0.5),
+                dict(id=0, duration_ms=1000.0, factor=0.8),
                 dict(id=9, duration_ms=360.0, factor=0.0),
             ])
-    if root == 15314001 and os.environ.get('TD_FAST_MOVEMENT') == '1':
-        # 烈风枪：缩短起手组 0 调息以便无缝接续断龙枪 / 十字枪。
-        return dict(binding, id=15314001, martial=True, groups=[
-            dict(id=0, duration_ms=320.0, factor=1.0),
-            dict(id=9, duration_ms=250.0, factor=0.0),
+    if root == 15307001 and not recast and os.environ.get('TD_FAST_MOVEMENT') == '1':
+        # 天龙扑月蓄力释放（非瞬发/非二段）：组0 补齐至 800ms 对齐蓄力时长与小爱实测，防止 380ms 抢跑自断蓄力。
+        counters = (entry.state or {}).get('career_semantics', {}).get('2', {}).get('counters', {})
+        if not counters.get('arrow_instant_sky'):
+            return dict(binding, id=15307001, martial=True, groups=[
+                dict(id=0, duration_ms=800.0, factor=1.0),
+                dict(id=5, duration_ms=1200.0, factor=1.0),
+                dict(id=9, duration_ms=380.0, factor=0.0),
+            ])
+    if root == 15309001 and os.environ.get('TD_FAST_MOVEMENT') == '1':
+        # 狂龙震：对齐原表 CastLength 800ms（武曲减 300ms）与小爱实测，消除原表 1500ms 组0 冗长硬直。
+        kuanglong_ms = 500.0 if 15309100 in entry.profile.get('_knack_deco_groups', ()) else 800.0
+        return dict(binding, id=15309001, martial=True, groups=[
+            dict(id=0, duration_ms=kuanglong_ms, factor=1.0),
+            dict(id=9, duration_ms=350.0, factor=0.0),
         ])
     if entry.profile.get('id') == 8 and os.environ.get('TD_FAST_MOVEMENT') == '1':
         now_t = action_now(entry)
@@ -380,6 +395,8 @@ def shared_entry_binding(owner, entry, binding, context, flow=None):
 def check_shared_entry(summons, entry, binding, now):
     from native_career_cast_bridge import PRECAST_TOLERANCE
     for group in binding['groups']:
+        if group['factor'] <= 0:
+            continue
         actor, group_id = entry.actor, group['id']
         until = summons.cooldowns.get((actor, group_id), 0)
         if now >= until:
@@ -404,7 +421,15 @@ def checked_snapshot(owner, entry, request, take_snapshot, check_groups):
         return take_snapshot(owner, request), None
     binding = cd_binding(request['spell'])
     if binding is None:
-        return take_snapshot(owner, request), None
+        from native_roll_completion import ROLLS
+        if os.environ.get('TD_FAST_MOVEMENT') == '1' and request['spell'] in ROLLS:
+            roll_row = entry.data.get('rows', {}).get(request['spell'])
+            if roll_row is not None:
+                from native_skill_cooldowns import effective_gcd_groups
+                roll_groups = effective_gcd_groups(roll_row, [])
+                binding = dict(id=request['spell'], cd_id=request['spell'], native_cd_ms=0, groups=roll_groups, martial=True)
+        if binding is None:
+            return take_snapshot(owner, request), None
     from native_career_cast_bridge import enabled
     from native_bianfu_entry import handles as is_bianfu
     if enabled(entry, request['spell']) or is_bianfu(entry, request['spell']):
@@ -412,7 +437,8 @@ def checked_snapshot(owner, entry, request, take_snapshot, check_groups):
         binding = shared_entry_binding(owner, entry, binding, context, request['flow'])
     else:
         context = None
-        binding = dict(binding, groups=[g for g in binding['groups'] if g['duration_ms'] > 0])
+        if not binding.get('martial'):
+            binding = dict(binding, groups=[g for g in binding['groups'] if g['duration_ms'] > 0])
     from native_basic_attacks import own_repeat
     if binding['groups'] and (os.environ.get('TD_FAST_MOVEMENT') == '1' or not own_repeat(entry, request['spell'])):
         summons = owner.c.fashion_summons

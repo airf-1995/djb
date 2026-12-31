@@ -1,0 +1,14 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "None",
+    "Version": "1",
+    "Signiture": "0"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "None",
+    "mFullName": "None",
+    "mFlags": "1024"
+  }
+]

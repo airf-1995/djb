@@ -66,7 +66,11 @@ def _lease(e,scope):
     if(not row or tuple(row.get('scope',()))!=tuple(scope)or row.get('profile')!=profile_fingerprint(e.profile)
         or(row.get('generation')!=e.generation and row.get('after_canglong_generation')!=e.generation)):return None
     now=action_now(e)
-    if not row['ready_at']<=now<row['until']:return None
+    tol=0.0
+    if os.environ.get('TD_FAST_MOVEMENT')=='1':
+        from native_career_cast_bridge import PRECAST_TOLERANCE
+        tol=PRECAST_TOLERANCE
+    if not row['ready_at']-tol<=now<row['until']:return None
     # 此凭据仅由已验证首式收据的苍龙封存计划创建，随同一次Store提交。
     if row.get('after_canglong_generation')==e.generation:return row
     # The actual first DEFAULT must have committed. Elapsed time/UI selection

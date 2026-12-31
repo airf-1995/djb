@@ -417,8 +417,12 @@ def _execute(mall,command,request_id,profile,role,coordinator=None):
     elif action=='max_xinfa_yanxi':
         result=_max_equipped_xinfa_yanxi(proposed.cultivation['xinfa'])
     elif action=='complete_main_story':
-        from gm_story_child import complete_main_story
-        result=complete_main_story(store,proposed,role,request_id)
+        if role is None:raise ValueError('缺少当前角色上下文，无法完成主线')
+        from story_complete_all import complete_main_story
+        info=complete_main_story(proposed,role,int(store.wall_clock()))
+        branch_txt=f'、同步完成支线（{"/".join(info["branches"])}）' if info['branches'] else ''
+        skill_txt=f'、解锁剧情技能 {info["granted_skills"]} 项' if info['granted_skills'] else ''
+        result={'message':f'已一键完成全部主线任务（共 {info["completed_quests"]} 项{branch_txt}{skill_txt}，执行前已自动备份）',**info}
     elif action=='complete_child_growth':
         from gm_story_child import complete_child_growth
         result=complete_child_growth(store,proposed,role)
@@ -494,7 +498,7 @@ def _execute(mall,command,request_id,profile,role,coordinator=None):
         desc='恢复正常冷却' if sec is None else ('设为无冷却（0秒）' if sec==0 else f'设为 {sec} 秒')
         result={'message':f'{names[target]}冷却已{desc}'}
     proposed.gm_history[request_id]={'command':copy.deepcopy(command),'result':result}
-    if action in ('cloud_city_exchange','max_base_xinfa','max_xinfa_yanxi','max_shenbing','max_child_skills','max_fashion_collect','fix_xinfa_slot_growth','complete_main_story','complete_child_growth'):
+    if action in ('cloud_city_exchange','max_base_xinfa','max_xinfa_yanxi','max_shenbing','max_child_skills','max_fashion_collect','fix_xinfa_slot_growth','complete_child_growth'):
         if coordinator is None:
             from career_profiles import load_profiles
             from native_growth_profile import compose_profile
@@ -509,6 +513,13 @@ def _execute(mall,command,request_id,profile,role,coordinator=None):
             from native_career_description_wire import ids_for_sync
             profile,proposed.powers=coordinator.prepare_identity_profile(proposed)
             ids_for_sync(profile)
+    elif action=='complete_main_story' and coordinator is not None:
+        try:
+            from native_career_description_wire import ids_for_sync
+            profile,proposed.powers=coordinator.prepare_identity_profile(proposed)
+            ids_for_sync(profile)
+        except Exception:
+            profile=None
     store._validate(proposed)
     backup_store(store,request_id)
     store._commit(proposed)
@@ -774,18 +785,25 @@ def sync_packets(mall,command,*,profile=None,coordinator=None):
         if coordinator is not None:updates.extend(coordinator.sync_shenbing_profile(profile))
         return updates
     if action=='complete_main_story':
-        import actor_experience_state
-        from family_drunk_mail_protocol import new_mail
-        from jingmai_protocol import build_xiuwei_sync
-        state=mall.store.state
         updates=[]
-        fq=getattr(getattr(coordinator,'calendar',None),'force_quick',None) if coordinator is not None else None
-        if fq is not None:updates.append(fq.snapshot(state))
-        updates.extend([mall.money(),build_xiuwei_sync(state.wallets.get('xiuwei',0)),new_mail()])
-        role_row=next((r for r in load_roles(HERE/'offline_roles.json') if r['actor_id']==mall.actor),None)
-        if role_row is not None:updates.append(actor_experience_state.packet(state,role_row))
-        if profile is not None:mall.items.profile=profile
-        if coordinator is not None:updates.extend(coordinator.sync_shenbing_profile(profile))
+        if coordinator is not None:
+            cal=getattr(coordinator,'calendar',None)
+            fq=getattr(cal,'force_quick',None) if cal is not None else None
+            if fq is not None:
+                updates.append(fq.snapshot(mall.store.state))
+            try:
+                from native_quick_events import projection as quick_events_projection
+                updates.extend(quick_events_projection(mall.store.state))
+            except Exception:
+                pass
+            if profile is not None:
+                mall.items.profile=profile
+                updates.extend(coordinator.sync_shenbing_profile(profile))
+                from skill_protocol import SkillEntry,build_learn_all
+                from native_career_max_ranks import upgrade_entries
+                entries=([SkillEntry(**row) for row in profile['skill_entries']] if 'skill_entries' in profile
+                         else [SkillEntry(s,1,s) for s in profile['skills']])
+                updates.append(build_learn_all(mall.actor,upgrade_entries(entries)))
         return updates
     if action=='complete_child_growth':
         import child_protocol,child_fashion
@@ -978,6 +996,8 @@ def snapshot(mall,role,profile,online=False):
     }
     _te=(state.identity.get('core') or {}).get('talent_exp') or {}
     result['identity_exp']={'exp':_te.get('exp',0),'max_exp':_te.get('max_exp',0),'cost_exp':_te.get('cost_exp',0)}
+    from story_complete_all import story_summary
+    result['main_story']=story_summary(state,role)
     result['yulingong_hunyuan']=None
     return result
 

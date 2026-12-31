@@ -196,7 +196,7 @@ class TestShenweiLiveFixes(unittest.TestCase):
                 yl_cds = [(left, tot) for t, cid, left, tot in cds if t == 1 and cid == 15301001 and left > 0]
                 self.assertEqual(len(yl_cds), 1, cds)
                 self.assertEqual(yl_cds[0][1], 18000)
-            pump(f, gcd_ms / 1000.0)
+            pump(f, gcd_ms / 1000.0 + 0.05)
             stages_hit.append(i + 1)
 
         hits = [v['resolved'] for k, v in f.events if k == 'dungeon_player_hit' and v['spell'] == 15301001]
@@ -227,8 +227,8 @@ class TestShenweiLiveFixes(unittest.TestCase):
         self.assertFalse(e.last_result['accepted'])
         route(f, 15303001, 5405)
         self.assertTrue(e.last_result['accepted'], e.last_result)
-        # After 1.0s from Hit 2, 伏龙枪 Hit 1 is ready again
-        f.clock.advance(0.55)
+        # After 1.0s Duanlong GCD (aligned with Xiaoai), 伏龙枪 Hit 1 is ready again
+        f.clock.advance(1.02)
         route(f, 15306001, 5406)
         self.assertTrue(e.last_result['accepted'], e.last_result)
 
@@ -438,7 +438,7 @@ class TestShenweiLiveFixes(unittest.TestCase):
         f2.r.boss.update(physical=(x2 + 200, y2, z2, l2), wire=(x2 + 200, y2, 10, l2))
         route(f2, 15314001, 5810)
         self.assertTrue(e2.last_result['accepted'], e2.last_result)
-        pump(f2, 0.4)
+        pump(f2, 0.50)
         route(f2, 15304001, 5811)
         self.assertTrue(e2.last_result['accepted'], e2.last_result)
         pump(f2, 0.55)
@@ -456,6 +456,7 @@ class TestShenweiLiveFixes(unittest.TestCase):
         self.assertTrue(e3.last_result['accepted'], e3.last_result)
         self.assertFalse(any(_has_behavior_event(p, 153045) for _, _, _, p in _cast_15f_info(dl0)))
         pump(f3, 1.05)
+        f3.clock.advance(0.20)
         # Single tap of Fulong (stage 1) must NOT reset Duanlong CD and must NOT set dragon_followup!
         route(f3, 15306001, 5820)
         self.assertTrue(e3.last_result['accepted'], e3.last_result)
@@ -478,7 +479,8 @@ class TestShenweiLiveFixes(unittest.TestCase):
         self.assertTrue(any(_has_behavior_event(p, 153045) for _, _, _, p in _cast_15f_info(dl4)))
         st4 = e3.pending['plan']['stages'][0]
         self.assertEqual(st4['open_routine'], 0x21)
-        self.assertEqual(st4['delay'], 560.0)
+        self.assertEqual(st4['delay'], 0.0)
+        self.assertTrue(st4.get('split_open'))
         poll4 = self._pump_with_terrain(f3, 20, 0.05)
         open4 = [p for sp, rt, _, p in _cast_15f_info(poll4) if sp == 15303101 and rt == 0x21 and _has_behavior_event(p, 153045)]
         self.assertTrue(open4, 'Missing 153045 0x21 open packet')
@@ -592,6 +594,32 @@ class TestShenweiLiveFixes(unittest.TestCase):
         pts2 = self._move_points(pkts2[0])
         self.assertIsNotNone(pts2, '15306201 missing event31 MovePath!')
         self.assertAlmostEqual(pts2[1][0] - pts2[0][0], -130, delta=3)
+
+    def test_14_tianlong_kuanglong_liefeng_and_duanlong_aligned_gcds(self):
+        # 1) 蓄力天龙扑月下发 800ms 组0（对齐小爱 completion_ms=800ms），防止 380ms 自断蓄力
+        f, r, e = self._ready()
+        tl_pkts = route(f, 15307001, 6401)
+        self.assertTrue(e.last_result['accepted'], e.last_result)
+        self.assertIn((0, 0, 800, 800), _cd_rows(tl_pkts))
+
+        # 2) 狂龙震下发 800ms 组0（武曲 500ms），不再卡 1500ms 硬直
+        f2, r2, e2 = self._ready()
+        kl_pkts = route(f2, 15309001, 6402)
+        self.assertTrue(e2.last_result['accepted'], e2.last_result)
+        self.assertIn((0, 0, 800, 800), _cd_rows(kl_pkts))
+
+        f2w, _, e2w = self._ready([15309100])
+        klw_pkts = route(f2w, 15309001, 6403)
+        self.assertTrue(e2w.last_result['accepted'], e2w.last_result)
+        self.assertIn((0, 0, 500, 500), _cd_rows(klw_pkts))
+
+        # 3) 烈风枪恢复原表 460ms 组0 + 350ms 组9（对齐小爱 437ms 拒/669ms 放行）
+        f3, _, e3 = self._ready()
+        lf_pkts = route(f3, 15314001, 6404)
+        self.assertTrue(e3.last_result['accepted'], e3.last_result)
+        cds_lf = _cd_rows(lf_pkts)
+        self.assertIn((0, 0, 460, 460), cds_lf)
+        self.assertIn((0, 9, 350, 350), cds_lf)
 
 
 if __name__ == '__main__':

@@ -1,0 +1,23 @@
+[
+  {
+    "tag": "NewObj",
+    "ObjName": "Data.Table.Child.ChildSkillCollectTable",
+    "Version": "1"
+  },
+  {
+    "tag": "mSkillCollectRes",
+    "id": "1",
+    "iCollectValueUnit": "10",
+    "iLidao": "1",
+    "iYuanqi": "1",
+    "iGengu": "1",
+    "iDongcha": "1",
+    "iShenfa": "1"
+  },
+  {
+    "tag": "GameObj",
+    "mName": "Data.Table.Child.ChildSkillCollectTable",
+    "mFullName": "Data.Table.Child.ChildSkillCollectTable",
+    "mFlags": "1024"
+  }
+]
